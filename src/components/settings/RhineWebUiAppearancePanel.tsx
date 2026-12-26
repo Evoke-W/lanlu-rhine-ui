@@ -42,6 +42,7 @@ import {
   RhineLiquidSegmentedControl,
 } from '@/components/settings/RhineLiquidPresetBar';
 import { RhineLiveGlassPreview } from '@/components/settings/RhineLiveGlassPreview';
+import { RhineUiUpdateCard } from '@/components/settings/RhineUiUpdateCard';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { playRhineSfx } from '@/lib/audio/rhine-sfx';
 
@@ -77,9 +78,9 @@ const OVERLAY_TINT_PRESETS = [
 
 const DISPERSION_PRESETS = [
   { value: 0, zh: '关闭色散', en: 'Off' },
-  { value: DEFAULT_DISPERSION_DETENT, zh: '轻柔色散', en: 'Subtle' },
+  { value: 25, zh: '轻柔色散', en: 'Subtle' },
   { value: 60, zh: '清晰色散', en: 'Balanced' },
-  { value: 100, zh: '强烈棱镜', en: 'Vivid' },
+  { value: DEFAULT_DISPERSION_DETENT, zh: '强烈棱镜', en: 'Vivid' },
 ] as const;
 
 const SPECULAR_PRESETS = [
@@ -854,6 +855,9 @@ export function RhineWebUiAppearancePanel() {
           aria-label={isZh ? '封面裁剪' : 'Cover Crop'}
         />
       </div>
+
+      {/* 莱茵皮肤版本与检查更新（常驻显示于外观设置最底部） */}
+      <RhineUiUpdateCard />
     </div>
   );
 }
