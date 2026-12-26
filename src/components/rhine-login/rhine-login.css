@@ -1,0 +1,1607 @@
+/* Rhine Lab Login Scope — paper lab white (#e7e5e1 / #f6f5f2 / #111214 / #b9e432)
+   with dark obsidian / tactical orange WARNING lockdown state (#0b0b0c / #ff7b00). */
+
+.rhine-login-root {
+  --rl-orange: #ff7b00;
+  --rl-orange-deep: #e35d00;
+  --rl-lime: #b9e432;
+  --rl-paper: #f6f5f2;
+  --rl-paper-center: #ffffff;
+  --rl-paper-edge: #eeede8;
+  --rl-ink: #111214;
+  --rl-ink-inverse: #f2f0eb;
+  --rl-mute: #524f49;
+  --rl-faint: #c9c6c0;
+  --rl-card: #ffffff;
+  --rl-tab: #ebe9e4;
+  --rl-accent: var(--rl-lime);
+  --rl-glass-top: rgba(255, 255, 255, 0.88);
+  --rl-glass-mid: rgba(252, 251, 249, 0.8);
+  --rl-glass-bot: rgba(248, 247, 244, 0.74);
+  --rl-bevel-hi: rgba(255, 255, 255, 0.96);
+  --rl-bevel-side: rgba(255, 255, 255, 0.85);
+  --rl-shadow: rgba(44, 36, 24, 0.14);
+  --rl-ghost-ink: rgba(17, 18, 20, 0.055);
+  --rl-ghost-info: rgba(255, 255, 255, 0.82);
+  --rl-hex-opacity: 0.4;
+  --rl-display: 'Bender Digits', 'Novecento Wide', 'SimplifiedChineseHW', 'Frutiger', sans-serif;
+  --rl-sans: 'Bender Digits', 'Frutiger', 'SimplifiedChineseHW', sans-serif;
+  --rl-mono: 'Bender Digits', 'Bender', 'SimplifiedChineseHW', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  color-scheme: only light;
+  position: relative;
+  min-height: 100dvh;
+  width: 100%;
+  overflow-x: hidden;
+  background-color: var(--rl-paper);
+  background-image:
+    radial-gradient(circle at 50% 44%, var(--rl-paper-center) 0%, var(--rl-paper) 58%, var(--rl-paper-edge) 100%);
+  color: var(--rl-ink);
+  font-family: var(--rl-display);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  transition: background-color 420ms ease, color 320ms ease;
+}
+
+.rhine-login-root input,
+.rhine-login-root textarea {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+.rhine-login-root button,
+.rhine-login-root a {
+  cursor: pointer;
+}
+
+.rl-sculpture-canvas {
+  width: 100vw;
+  height: 100vh;
+  height: 100lvh;
+}
+
+.rl-design-stage {
+  position: fixed;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  perspective: 2200px;
+  z-index: 20;
+}
+
+html[data-rhine-login-palette='night'] .rhine-login-root:not([data-dark-palette='false']),
+.rhine-login-root[data-dark-palette='true'],
+.rhine-login-root[data-phase='denied'] {
+  color-scheme: only dark;
+  --rl-paper: #0b0b0c;
+  --rl-paper-center: #121316;
+  --rl-paper-edge: #050506;
+  --rl-ink: #f2f0eb;
+  --rl-ink-inverse: #111214;
+  --rl-mute: #8c8983;
+  --rl-faint: #2b2b2d;
+  --rl-card: #151618;
+  --rl-tab: #1d1e20;
+  --rl-accent: var(--rl-orange);
+  --rl-glass-top: rgba(21, 22, 24, 0.8);
+  --rl-glass-mid: rgba(21, 22, 24, 0.68);
+  --rl-glass-bot: rgba(15, 16, 18, 0.62);
+  --rl-bevel-hi: rgba(255, 123, 0, 0.28);
+  --rl-bevel-side: rgba(255, 255, 255, 0.14);
+  --rl-shadow: rgba(0, 0, 0, 0.52);
+  --rl-ghost-ink: rgba(242, 240, 235, 0.055);
+  --rl-ghost-info: rgba(255, 255, 255, 0.055);
+  --rl-hex-opacity: 0.16;
+}
+
+/* Subtle architectural grid & cyclorama vignette */
+.rl-cyclorama-grid {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--rl-ink) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--rl-ink) 5%, transparent) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: radial-gradient(circle at 42% 48%, rgba(0, 0, 0, 0.65) 0%, transparent 82%);
+  -webkit-mask-image: radial-gradient(circle at 42% 48%, rgba(0, 0, 0, 0.65) 0%, transparent 82%);
+}
+
+/* Glitch scanline overlay briefly triggered on denial */
+.rl-glitch-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 2px,
+    rgba(255, 123, 0, 0.09) 2px,
+    rgba(255, 123, 0, 0.09) 4px
+  );
+  mix-blend-mode: screen;
+  animation: rl-glitch-flash 460ms steps(2, end) forwards;
+}
+
+@keyframes rl-glitch-flash {
+  0% {
+    opacity: 0.95;
+    transform: translateX(-6px);
+  }
+  25% {
+    opacity: 0.7;
+    transform: translateX(8px);
+  }
+  55% {
+    opacity: 0.45;
+    transform: translateX(-3px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+}
+
+/* Frosted acrylic Personnel Panel */
+.rl-panel-shell {
+  position: relative;
+  color: var(--rl-ink);
+}
+
+.rl-panel-rear {
+  position: absolute;
+  inset: 0;
+  transform: translate(14px, -14px);
+  background: color-mix(in srgb, var(--rl-card) 24%, transparent);
+  border: 1px solid color-mix(in srgb, var(--rl-card) 70%, transparent);
+  pointer-events: none;
+  transition: opacity 280ms ease, border-color 320ms ease;
+}
+
+.rl-panel-glass {
+  position: relative;
+  overflow: hidden;
+  color: var(--rl-ink);
+  -webkit-backdrop-filter: blur(22px) saturate(0.85);
+  backdrop-filter: blur(22px) saturate(0.85);
+  background: linear-gradient(
+    180deg,
+    var(--rl-glass-top) 0%,
+    var(--rl-glass-mid) 55%,
+    var(--rl-glass-bot) 100%
+  );
+  box-shadow: 10px 18px 46px var(--rl-shadow);
+  transition: background 320ms ease, box-shadow 320ms ease;
+}
+
+.rl-hex-overlay {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 66%;
+  height: 58%;
+  pointer-events: none;
+  opacity: var(--rl-hex-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='24' viewBox='0 0 28 24'%3E%3Cpath d='M7 0 L21 0 L28 12 L21 24 L7 24 L0 12 Z' fill='none' stroke='%238b8882' stroke-opacity='0.34' stroke-width='1'/%3E%3C/svg%3E");
+  background-size: 28px 24px;
+  mask-image: linear-gradient(125deg, transparent 20%, #000 85%);
+  -webkit-mask-image: linear-gradient(125deg, transparent 20%, #000 85%);
+}
+
+/* Specular bevels */
+.rl-bevel-t {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: var(--rl-bevel-hi);
+  pointer-events: none;
+}
+
+.rl-bevel-l {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--rl-bevel-side);
+  pointer-events: none;
+}
+
+.rl-bevel-b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--rl-ink) 14%, transparent);
+  pointer-events: none;
+}
+
+.rl-bevel-r {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--rl-ink) 12%, transparent);
+  pointer-events: none;
+}
+
+/* Photo scanline & crosshairs */
+.rl-scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--rl-orange);
+  box-shadow: 0 0 10px var(--rl-orange);
+  opacity: 0.9;
+  animation: rl-scan-move 900ms ease-in-out infinite alternate;
+}
+
+@keyframes rl-scan-move {
+  from {
+    top: 0%;
+  }
+  to {
+    top: calc(100% - 2px);
+  }
+}
+
+/* Password bar cells & shake */
+.rl-slab {
+  position: relative;
+  height: 58px;
+  background: #111214;
+  display: flex;
+  align-items: stretch;
+  cursor: text;
+  transition: box-shadow 200ms ease;
+}
+
+.rhine-login-root[data-phase='denied'] .rl-slab {
+  box-shadow: inset 0 0 0 1px rgba(255, 123, 0, 0.82);
+}
+
+.rl-slab-shake {
+  animation: rl-slab-shake 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes rl-slab-shake {
+  15% {
+    transform: translateX(-12px);
+  }
+  35% {
+    transform: translateX(10px);
+  }
+  55% {
+    transform: translateX(-7px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.rl-cell {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  background: #f4f3f0;
+  animation: rl-cell-arrive 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes rl-cell-arrive {
+  0% {
+    transform: scale(0.2) rotate(45deg);
+    background: var(--rl-lime);
+  }
+  45% {
+    background: var(--rl-lime);
+  }
+  100% {
+    transform: none;
+    background: #f4f3f0;
+  }
+}
+
+.rl-caret {
+  width: 3px;
+  height: 30px;
+  flex-shrink: 0;
+  background: var(--rl-accent);
+  animation: rl-caret-blink 1.02s steps(1) infinite;
+}
+
+@keyframes rl-caret-blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  58%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* AuthRing counter-rotations & outer-to-inner shockwave */
+.rl-ring-tier {
+  transform-box: view-box;
+  transform-origin: 200px 200px;
+}
+
+.rl-ring-r0 {
+  transform-origin: 200px 200px;
+  animation: rl-spin 16s linear infinite reverse;
+}
+
+.rl-ring-r1 {
+  transform-origin: 200px 200px;
+  animation: rl-spin 9s linear infinite;
+}
+
+.rl-ring-r2 {
+  transform-origin: 200px 200px;
+  animation: rl-spin 3.8s linear infinite reverse;
+}
+
+.rl-ring-r3 {
+  transform-origin: 200px 200px;
+  animation: rl-spin 2.6s linear infinite reverse;
+}
+
+.rl-ring-o1 {
+  transform-origin: 200px 200px;
+  animation: rl-spin 7s linear infinite;
+}
+
+.rl-ring-o2 {
+  transform-origin: 200px 200px;
+  animation: rl-spin 4.2s linear infinite;
+}
+
+.rl-ring-granted-lock {
+  animation: rl-ring-lock 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes rl-ring-lock {
+  0% {
+    transform: scale(0.94);
+    opacity: 0.72;
+  }
+  58% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* Continuous single-sweep unlock ring expansion (zero intermediate pause/hitch) */
+.rl-ring-expanding .rl-ring-tier-0 {
+  animation: rl-shock-0 680ms cubic-bezier(0.16, 0.84, 0.22, 1) 0ms forwards;
+}
+
+.rl-ring-expanding .rl-ring-tier-1 {
+  animation: rl-shock-1 660ms cubic-bezier(0.16, 0.84, 0.22, 1) 55ms forwards;
+}
+
+.rl-ring-expanding .rl-ring-tier-2 {
+  animation: rl-shock-2 640ms cubic-bezier(0.16, 0.84, 0.22, 1) 110ms forwards;
+}
+
+.rl-ring-expanding .rl-ring-tier-3 {
+  animation: rl-shock-3 620ms cubic-bezier(0.16, 0.84, 0.22, 1) 165ms forwards;
+}
+
+.rl-ring-expanding .rl-ring-core-fade {
+  animation: rl-shock-core 500ms cubic-bezier(0.23, 1, 0.32, 1) 200ms forwards;
+}
+
+@keyframes rl-shock-0 {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(3.65);
+    opacity: 0;
+  }
+}
+
+@keyframes rl-shock-1 {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(3.25);
+    opacity: 0;
+  }
+}
+
+@keyframes rl-shock-2 {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(2.85);
+    opacity: 0;
+  }
+}
+
+@keyframes rl-shock-3 {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(2.45);
+    opacity: 0;
+  }
+}
+
+@keyframes rl-shock-core {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@keyframes rl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Warning plate blink & row reveal */
+.rl-tri-blink {
+  animation: rl-tri-blink 860ms steps(1) infinite;
+}
+
+@keyframes rl-tri-blink {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  71%,
+  100% {
+    opacity: 0.25;
+  }
+}
+
+.rl-warn-row {
+  opacity: 0;
+  animation: rl-warn-show 1ms forwards;
+}
+
+@keyframes rl-warn-show {
+  to {
+    opacity: 1;
+  }
+}
+
+/* Left rail cursor blink */
+.rl-marker-blink {
+  animation: rl-marker-blink 260ms steps(1) 1;
+}
+
+@keyframes rl-marker-blink {
+  0% {
+    opacity: 0.2;
+  }
+  30% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.35;
+  }
+  75% {
+    opacity: 1;
+  }
+}
+
+/* Fallback sculpture gentle pulse */
+.rl-fallback-orbit {
+  transform-origin: 300px 150px;
+  animation: rl-spin 24s linear infinite;
+}
+
+.rl-subtitle-in {
+  animation: rl-sub-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes rl-sub-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Login success outward HUD retraction & welcome reveal */
+.rl-hud-track {
+  transition:
+    transform 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 420ms ease;
+}
+
+.rl-retract-left {
+  transform: translate3d(-120px, 0, 0) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Login Success: Left LNLU card & lime marker block sweep symmetrically onto x=429px spine,
+   then IMMEDIATELY fade out before the vertical spine dissolves; LNLU darkens to pure black at ~20% width */
+.rl-spine-wipe-lnlu {
+  pointer-events: none !important;
+  animation: rl-spine-wipe-lnlu-anim 560ms cubic-bezier(0.23, 1, 0.32, 1) forwards !important;
+}
+
+@keyframes rl-spine-wipe-lnlu-anim {
+  0% {
+    clip-path: inset(0 0% 0 0%);
+    opacity: 1;
+  }
+  52% {
+    clip-path: inset(0 65.4% 0 34.0%);
+    opacity: 1;
+  }
+  74% {
+    clip-path: inset(0 65.4% 0 34.0%);
+    opacity: 0;
+  }
+  100% {
+    clip-path: inset(0 65.4% 0 34.0%);
+    opacity: 0;
+  }
+}
+
+.rl-lnlu-blackout {
+  animation: rl-lnlu-blackout-anim 560ms cubic-bezier(0.23, 1, 0.32, 1) forwards !important;
+}
+
+@keyframes rl-lnlu-blackout-anim {
+  0%,
+  26% {
+    opacity: 0;
+  }
+  44%,
+  100% {
+    opacity: 1;
+  }
+}
+
+.rl-spine-wipe-block {
+  pointer-events: none !important;
+  animation: rl-spine-wipe-block-anim 520ms cubic-bezier(0.23, 1, 0.32, 1) forwards !important;
+}
+
+@keyframes rl-spine-wipe-block-anim {
+  0% {
+    clip-path: inset(0 0% 0 0%);
+    opacity: 1;
+  }
+  50% {
+    clip-path: inset(0 47% 0 47%);
+    opacity: 1;
+  }
+  72% {
+    clip-path: inset(0 47% 0 47%);
+    opacity: 0;
+  }
+  100% {
+    clip-path: inset(0 47% 0 47%);
+    opacity: 0;
+  }
+}
+
+.rl-spine-wipe-left-body {
+  pointer-events: none !important;
+  animation: rl-spine-wipe-left-body-anim 740ms cubic-bezier(0.7, 0, 0.2, 1) forwards !important;
+}
+
+@keyframes rl-spine-wipe-left-body-anim {
+  0% {
+    clip-path: inset(0 0% 0 0%);
+    opacity: 1;
+  }
+  62% {
+    clip-path: inset(0 0% 0 99.2%);
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(0 0% 0 99.2%);
+    opacity: 0;
+  }
+}
+
+.rl-spine-line-dissolve {
+  animation: rl-spine-line-dissolve-anim 780ms cubic-bezier(0.4, 0, 0.2, 1) forwards !important;
+}
+
+@keyframes rl-spine-line-dissolve-anim {
+  0%,
+  58% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Logout morph card opacity curve: 0% -> 80% -> 0% while gliding into target card rect */
+.rl-logout-morph-bell {
+  animation: rl-logout-morph-bell-anim 680ms cubic-bezier(0.22, 1, 0.36, 1) var(--rl-morph-delay, 0ms) both;
+}
+
+@keyframes rl-logout-morph-bell-anim {
+  0% {
+    opacity: 0;
+  }
+  42% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Conceal ambient ring cleanly during Stage 1 logo-lift & logout-wait so it NEVER flashes before contracting */
+.rhine-login-root[data-intro-stage='logo'] [data-testid='rhine-auth-ring'][data-variant='ambient'],
+.rhine-login-root[data-intro-stage='logout-wait'] [data-testid='rhine-auth-ring'][data-variant='ambient'] {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
+.rl-retract-right {
+  transform: translate3d(140px, 0, 0) scale(0.97) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Mobile login card glides right with nonlinear bezier before centered auth ring reveals */
+.rl-mobile-panel-track {
+  transition:
+    transform 430ms cubic-bezier(0.68, 0, 0.22, 1),
+    opacity 320ms cubic-bezier(0.68, 0, 0.22, 1);
+  will-change: transform, opacity;
+}
+
+.rl-mobile-panel-exit {
+  transform: translate3d(115vw, 0, 0) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.rl-mobile-ring-enter {
+  animation: rl-mobile-ring-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes rl-mobile-ring-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.rl-warn-popup-in {
+  animation: rl-warn-popup 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes rl-warn-popup {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.rl-retract-up {
+  transform: translate3d(0, -84px, 0) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.rl-retract-down {
+  transform: translate3d(0, 72px, 0) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.rl-welcome-enter {
+  animation: rl-welcome-in 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.rl-welcome-exit {
+  animation: rl-welcome-out 480ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.rl-welcome-rule {
+  transform-origin: center center;
+  animation: rl-welcome-rule-in 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes rl-welcome-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes rl-welcome-out {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.985) translateY(-8px);
+  }
+}
+
+@keyframes rl-welcome-rule-in {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+/* Bell-shaped velocity curve under-sculpture Rhine welcome reveal */
+.rl-bell-logo {
+  animation: rl-bell-rise 1320ms cubic-bezier(0.72, 0, 0.28, 1) both;
+}
+
+.rl-bell-rule {
+  transform-origin: center center;
+  animation: rl-bell-rule-in 1120ms cubic-bezier(0.72, 0, 0.28, 1) 180ms both;
+}
+
+.rl-bell-accent {
+  animation: rl-bell-accent-in 960ms cubic-bezier(0.72, 0, 0.28, 1) 240ms both;
+}
+
+.rl-bell-text {
+  animation: rl-bell-text-rise 1180ms cubic-bezier(0.72, 0, 0.28, 1) 200ms both;
+}
+
+@keyframes rl-bell-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 62px, 0) scale(0.965);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes rl-bell-rule-in {
+  0% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes rl-bell-accent-in {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes rl-bell-text-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Reverse AuthRing contraction from outside viewport into center (initial load & logout morph) */
+.rl-ring-contracting .rl-ring-tier-0 {
+  animation: rl-contract-0 740ms cubic-bezier(0.16, 0.86, 0.24, 1) 0ms both;
+}
+
+.rl-ring-contracting .rl-ring-tier-1 {
+  animation: rl-contract-1 720ms cubic-bezier(0.16, 0.86, 0.24, 1) 80ms both;
+}
+
+.rl-ring-contracting .rl-ring-tier-2 {
+  animation: rl-contract-2 680ms cubic-bezier(0.16, 0.86, 0.24, 1) 160ms both;
+}
+
+.rl-ring-contracting .rl-ring-tier-3 {
+  animation: rl-contract-3 640ms cubic-bezier(0.16, 0.86, 0.24, 1) 240ms both;
+}
+
+@keyframes rl-contract-0 {
+  0% {
+    transform: scale(3.35);
+    opacity: 0;
+  }
+  35% {
+    transform: scale(1.75);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes rl-contract-1 {
+  0% {
+    transform: scale(3);
+    opacity: 0;
+  }
+  35% {
+    transform: scale(1.62);
+    opacity: 0.78;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes rl-contract-2 {
+  0% {
+    transform: scale(2.65);
+    opacity: 0;
+  }
+  35% {
+    transform: scale(1.48);
+    opacity: 0.84;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes rl-contract-3 {
+  0% {
+    transform: scale(2.3);
+    opacity: 0;
+  }
+  35% {
+    transform: scale(1.36);
+    opacity: 0.88;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* Initial-load nonlinear choreography: Logo lift -> Ring shrink -> Sculpture -> HUD & Card Row Cascade */
+.rl-intro-logo-rise {
+  animation: rl-intro-logo-in 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Cold-load "SESSION LOCKED" dual split-half dial sweep (vertical split CW vernier + horizontal split CCW outer dots) */
+.rl-half-sweep-cw {
+  stroke-dasharray: 0.515 1;
+  stroke-dashoffset: 0.515;
+  animation: rl-half-sweep-draw 760ms cubic-bezier(0.16, 1, 0.3, 1) 20ms forwards;
+}
+
+.rl-half-sweep-ccw {
+  stroke-dasharray: 0.515 1;
+  stroke-dashoffset: 0.515;
+  animation: rl-half-sweep-draw 780ms cubic-bezier(0.16, 1, 0.3, 1) 20ms forwards;
+}
+
+.rl-vernier-head-top {
+  transform: rotate(0deg);
+  animation:
+    rl-vernier-head-top-spin 760ms cubic-bezier(0.16, 1, 0.3, 1) 20ms forwards,
+    rl-vernier-head-fade 150ms ease-out 660ms forwards;
+}
+
+.rl-vernier-head-bottom {
+  transform: rotate(180deg);
+  animation:
+    rl-vernier-head-bottom-spin 760ms cubic-bezier(0.16, 1, 0.3, 1) 20ms forwards,
+    rl-vernier-head-fade 150ms ease-out 660ms forwards;
+}
+
+.rl-ray-out {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  animation: rl-ray-extend 250ms cubic-bezier(0.16, 1, 0.3, 1) var(--rl-ray-delay, 0ms) forwards;
+}
+
+.rl-dot-pop {
+  opacity: 0;
+  animation: rl-dot-appear 220ms cubic-bezier(0.16, 1, 0.3, 1) var(--rl-dot-delay, 220ms) forwards;
+}
+
+.rl-lock-dial-outer-rest {
+  transform: rotate(-286deg);
+}
+
+.rl-lock-dial-inner-rest {
+  transform: rotate(215deg);
+}
+
+.rl-lock-dial-outer {
+  animation: rl-lock-dial-outer-spin 1320ms cubic-bezier(0.37, 0, 0.63, 1) both;
+}
+
+.rl-lock-dial-inner {
+  animation: rl-lock-dial-inner-spin 1280ms cubic-bezier(0.37, 0, 0.63, 1) 40ms both;
+}
+
+/* SESSION LOCKED vertical-bar left-to-right wipe reveal */
+.rl-badge-wipe-reveal {
+  clip-path: inset(0 100% 0 0);
+  animation: rl-badge-clip-in 560ms cubic-bezier(0.16, 1, 0.3, 1) 70ms forwards;
+}
+
+.rl-badge-wipe-bar {
+  left: 0%;
+  transform-origin: center center;
+  animation:
+    rl-badge-bar-grow 90ms cubic-bezier(0.16, 1, 0.3, 1) 0ms both,
+    rl-badge-bar-sweep 560ms cubic-bezier(0.16, 1, 0.3, 1) 70ms forwards,
+    rl-badge-bar-fade 170ms ease-out 590ms forwards;
+}
+
+@keyframes rl-half-sweep-draw {
+  0% {
+    stroke-dashoffset: 0.515;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes rl-vernier-head-top-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(180deg);
+  }
+}
+
+@keyframes rl-vernier-head-bottom-spin {
+  0% {
+    transform: rotate(180deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes rl-vernier-head-fade {
+  0% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rl-ray-extend {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0.25;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes rl-dot-appear {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes rl-badge-clip-in {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  100% {
+    clip-path: inset(0 0% 0 0);
+  }
+}
+
+@keyframes rl-badge-bar-grow {
+  0% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes rl-badge-bar-sweep {
+  0% {
+    left: 0%;
+  }
+  100% {
+    left: calc(100% - 3px);
+  }
+}
+
+@keyframes rl-badge-bar-fade {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rl-lock-dial-outer-spin {
+  0% {
+    transform: rotate(-286deg);
+  }
+  100% {
+    transform: rotate(-45deg);
+  }
+}
+
+@keyframes rl-lock-dial-inner-spin {
+  0% {
+    transform: rotate(215deg);
+  }
+  100% {
+    transform: rotate(-45deg);
+  }
+}
+
+@keyframes rl-intro-logo-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 44px, 0) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Conceal HUD/cards smoothly before Stage 4 reveal without unmounting DOM.
+   Disable CSS transition during intro stages so iOS Safari/WebKit never queues a conflicting
+   30px->0px transform transition underneath the keyframe animation (which caused a 27px snap at animation end). */
+.rhine-login-root[data-intro-stage='blank'] .rl-intro-rise,
+.rhine-login-root[data-intro-stage='fadein'] .rl-intro-rise,
+.rhine-login-root[data-intro-stage='logo'] .rl-intro-rise,
+.rhine-login-root[data-intro-stage='logo-exit'] .rl-intro-rise,
+.rhine-login-root[data-intro-stage='ring'] .rl-intro-rise,
+.rhine-login-root[data-intro-stage='sculpture'] .rl-intro-rise,
+.rhine-login-root[data-intro-stage='logout-wait'] .rl-intro-rise {
+  opacity: 0;
+  transform: translate3d(0, 30px, 0);
+  pointer-events: none;
+  transition: none !important;
+}
+
+.rhine-login-root[data-intro-stage='reveal'] .rl-intro-rise {
+  animation: rl-intro-element-lift 620ms cubic-bezier(0.16, 1, 0.3, 1) var(--rl-intro-delay, 0ms) both;
+  transition: none !important;
+}
+
+/* Logout morph relay: cards fade in smoothly from transparent while gliding gently into place */
+.rhine-login-root[data-intro-stage='logout-relay'] .rl-intro-rise {
+  animation: rl-logout-relay-in 660ms cubic-bezier(0.22, 1, 0.36, 1) var(--rl-intro-delay, 0ms) both;
+  transition: none !important;
+}
+
+@keyframes rl-intro-element-lift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 32px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes rl-logout-relay-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Card internal top-to-bottom staggered nonlinear row lift */
+.rhine-login-root[data-intro-stage='blank'] .rl-card-row,
+.rhine-login-root[data-intro-stage='fadein'] .rl-card-row,
+.rhine-login-root[data-intro-stage='logo'] .rl-card-row,
+.rhine-login-root[data-intro-stage='logo-exit'] .rl-card-row,
+.rhine-login-root[data-intro-stage='ring'] .rl-card-row,
+.rhine-login-root[data-intro-stage='sculpture'] .rl-card-row,
+.rhine-login-root[data-intro-stage='logout-wait'] .rl-card-row {
+  opacity: 0;
+  transform: translate3d(0, 20px, 0);
+}
+
+.rhine-login-root[data-intro-stage='reveal'] .rl-card-row,
+.rhine-login-root[data-intro-stage='logout-relay'] .rl-card-row {
+  animation: rl-card-row-lift 520ms cubic-bezier(0.16, 1, 0.3, 1) var(--rl-row-delay, 0ms) both;
+}
+
+@keyframes rl-card-row-lift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Horizontal dot / status-ring left-to-right alpha cascade during row lift */
+.rhine-login-root[data-intro-stage='blank'] .rl-h-dot,
+.rhine-login-root[data-intro-stage='fadein'] .rl-h-dot,
+.rhine-login-root[data-intro-stage='logo'] .rl-h-dot,
+.rhine-login-root[data-intro-stage='logo-exit'] .rl-h-dot,
+.rhine-login-root[data-intro-stage='ring'] .rl-h-dot,
+.rhine-login-root[data-intro-stage='sculpture'] .rl-h-dot,
+.rhine-login-root[data-intro-stage='logout-wait'] .rl-h-dot {
+  opacity: 0;
+}
+
+.rhine-login-root[data-intro-stage='reveal'] .rl-h-dot,
+.rhine-login-root[data-intro-stage='logout-relay'] .rl-h-dot {
+  animation: rl-h-dot-fade 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--rl-dot-delay, 0ms) both;
+}
+
+@keyframes rl-h-dot-fade {
+  0% {
+    opacity: 0;
+    transform: translate3d(-6px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* =====================================================================
+ * Bespoke Login Intro & Success Exit Choreography (Regions 1, 2, 3, 4, 5, 6, 8, 9)
+ * ===================================================================== */
+
+/* Region 1 (Top-Left Brand): Rhine Archive start-page staggered right-to-left long-tail glide */
+.rhine-login-root[data-intro-stage='blank'] .rl-brand-glide-row,
+.rhine-login-root[data-intro-stage='fadein'] .rl-brand-glide-row,
+.rhine-login-root[data-intro-stage='logo'] .rl-brand-glide-row,
+.rhine-login-root[data-intro-stage='logo-exit'] .rl-brand-glide-row,
+.rhine-login-root[data-intro-stage='ring'] .rl-brand-glide-row,
+.rhine-login-root[data-intro-stage='sculpture'] .rl-brand-glide-row,
+.rhine-login-root[data-intro-stage='logout-wait'] .rl-brand-glide-row {
+  opacity: 0;
+  transform: translate3d(132px, 0, 0);
+}
+
+.rhine-login-root[data-intro-stage='reveal'] .rl-brand-glide-row,
+.rhine-login-root[data-intro-stage='logout-relay'] .rl-brand-glide-row {
+  animation: rl-brand-glide-in 560ms cubic-bezier(0.12, 0.92, 0.22, 1) var(--rl-brand-delay, 0ms) both;
+}
+
+@keyframes rl-brand-glide-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(132px, 0, 0);
+  }
+  32% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Regions 2 & 3 Black Bars: expand L->R on enter, shrink leftward on login success */
+.rl-black-bar {
+  transform-origin: left center;
+}
+
+.rhine-login-root[data-intro-stage='blank'] .rl-black-bar,
+.rhine-login-root[data-intro-stage='fadein'] .rl-black-bar,
+.rhine-login-root[data-intro-stage='logo'] .rl-black-bar,
+.rhine-login-root[data-intro-stage='logo-exit'] .rl-black-bar,
+.rhine-login-root[data-intro-stage='ring'] .rl-black-bar,
+.rhine-login-root[data-intro-stage='sculpture'] .rl-black-bar,
+.rhine-login-root[data-intro-stage='logout-wait'] .rl-black-bar {
+  transform: scaleX(0);
+  opacity: 0;
+}
+
+.rhine-login-root[data-intro-stage='reveal'] .rl-black-bar,
+.rhine-login-root[data-intro-stage='logout-relay'] .rl-black-bar {
+  animation: rl-black-bar-in 420ms cubic-bezier(0.23, 1, 0.32, 1) var(--rl-bar-delay, 0ms) both;
+}
+
+@keyframes rl-black-bar-in {
+  0% {
+    transform: scaleX(0);
+    opacity: 0.2;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.rl-black-bar-exit {
+  animation: rl-black-bar-out 360ms cubic-bezier(0.23, 1, 0.32, 1) both !important;
+}
+
+@keyframes rl-black-bar-out {
+  0% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+}
+
+/* Symmetric Exit for Region 9 (and text of Regions 1, 2, 3, 4, 5, 6): downward + alpha out on fast-to-slow bezier */
+.rl-exit-down-fade {
+  animation: rl-exit-down-fade-anim 380ms cubic-bezier(0.23, 1, 0.32, 1) both !important;
+  pointer-events: none !important;
+}
+
+@keyframes rl-exit-down-fade-anim {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 32px, 0);
+  }
+}
+
+/* Regions 4 & 5 Callouts: dot scales 0->1 -> line extends from center -> text decodes; reverse on exit */
+.rl-callout-dot-enter,
+.rl-callout-dot-exit {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.rl-callout-line-enter,
+.rl-callout-line-exit {
+  stroke-dasharray: 1 1;
+}
+
+.rhine-login-root[data-intro-stage='blank'] .rl-callout-stage,
+.rhine-login-root[data-intro-stage='fadein'] .rl-callout-stage,
+.rhine-login-root[data-intro-stage='logo'] .rl-callout-stage,
+.rhine-login-root[data-intro-stage='logo-exit'] .rl-callout-stage,
+.rhine-login-root[data-intro-stage='ring'] .rl-callout-stage,
+.rhine-login-root[data-intro-stage='sculpture'] .rl-callout-stage,
+.rhine-login-root[data-intro-stage='logout-wait'] .rl-callout-stage {
+  opacity: 0;
+}
+
+.rhine-login-root[data-intro-stage='reveal'] .rl-callout-dot-enter,
+.rhine-login-root[data-intro-stage='logout-relay'] .rl-callout-dot-enter {
+  animation: rl-callout-dot-in 240ms cubic-bezier(0.23, 1, 0.32, 1) var(--rl-callout-delay, 0ms) both;
+}
+
+.rhine-login-root[data-intro-stage='reveal'] .rl-callout-line-enter,
+.rhine-login-root[data-intro-stage='logout-relay'] .rl-callout-line-enter {
+  animation: rl-callout-line-in 320ms cubic-bezier(0.23, 1, 0.32, 1) var(--rl-callout-delay, 180ms) both;
+}
+
+.rhine-login-root[data-intro-stage='reveal'] .rl-callout-text,
+.rhine-login-root[data-intro-stage='logout-relay'] .rl-callout-text {
+  animation: rl-callout-text-in 260ms cubic-bezier(0.23, 1, 0.32, 1) var(--rl-callout-text-delay, 320ms) both;
+}
+
+@keyframes rl-callout-dot-in {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes rl-callout-line-in {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0.4;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes rl-callout-text-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.rl-callout-line-exit {
+  animation: rl-callout-line-out 280ms cubic-bezier(0.23, 1, 0.32, 1) 0ms both !important;
+}
+
+.rl-callout-dot-exit {
+  animation: rl-callout-dot-out 200ms cubic-bezier(0.23, 1, 0.32, 1) 240ms both !important;
+}
+
+@keyframes rl-callout-line-out {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+}
+
+@keyframes rl-callout-dot-out {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0);
+    opacity: 0;
+  }
+}
+
+/* Region 6 Clock Dots Exit: leftmost dot sweeps right swallowing each dot, then shrinks to disappear */
+.rl-clock-dot-sweeper {
+  animation:
+    rl-clock-dot-sweep 360ms cubic-bezier(0.23, 1, 0.32, 1) 0ms forwards,
+    rl-clock-dot-shrink 150ms cubic-bezier(0.23, 1, 0.32, 1) 340ms forwards !important;
+}
+
+.rl-clock-dot-vanish {
+  animation: rl-clock-dot-eat 90ms ease-out var(--rl-swallow-delay, 80ms) forwards !important;
+}
+
+@keyframes rl-clock-dot-sweep {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(var(--rl-sweep-dx, 116px), 0, 0);
+  }
+}
+
+@keyframes rl-clock-dot-shrink {
+  0% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 0;
+  }
+}
+
+@keyframes rl-clock-dot-eat {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+
+/* Region 8 Footer Exit:
+   1) Left square & right bar simultaneously grow to 3x text height (0..220ms)
+   2) Left tall bar sweeps right into right bar while wiping footer text away (200..560ms), then disappears
+   3) Right tall bar shrinks to center and disappears (540..740ms) */
+.rl-footer-tall-left {
+  transform-origin: left center;
+  animation:
+    rl-footer-grow-left 210ms cubic-bezier(0.23, 1, 0.32, 1) 0ms both,
+    rl-footer-sweep-right 360ms cubic-bezier(0.23, 1, 0.32, 1) 200ms forwards !important;
+}
+
+.rl-footer-tall-right {
+  transform-origin: center center;
+  animation:
+    rl-footer-grow-right 210ms cubic-bezier(0.23, 1, 0.32, 1) 0ms both,
+    rl-footer-shrink-center 210ms cubic-bezier(0.23, 1, 0.32, 1) 540ms forwards !important;
+}
+
+.rl-footer-text-wipe {
+  animation: rl-footer-clip-wipe 360ms cubic-bezier(0.23, 1, 0.32, 1) 200ms forwards !important;
+}
+
+@keyframes rl-footer-grow-left {
+  0% {
+    transform: translateY(-50%) scaleY(0.16);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-50%) scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes rl-footer-sweep-right {
+  0% {
+    left: 0%;
+    opacity: 1;
+  }
+  94% {
+    left: calc(100% - 14px);
+    opacity: 1;
+  }
+  100% {
+    left: calc(100% - 14px);
+    opacity: 0;
+  }
+}
+
+@keyframes rl-footer-grow-right {
+  0% {
+    transform: translateY(-50%) scaleY(0.14);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-50%) scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes rl-footer-shrink-center {
+  0% {
+    transform: translateY(-50%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-50%) scale(0);
+    opacity: 0;
+  }
+}
+
+@keyframes rl-footer-clip-wipe {
+  0% {
+    clip-path: inset(0 0 0 0%);
+  }
+  100% {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rl-glitch-overlay,
+  .rl-scan-beam,
+  .rl-slab-shake,
+  .rl-cell,
+  .rl-caret,
+  .rl-ring-r0,
+  .rl-ring-r1,
+  .rl-ring-r2,
+  .rl-ring-r3,
+  .rl-ring-o1,
+  .rl-ring-o2,
+  .rl-ring-granted-lock,
+  .rl-ring-expanding .rl-ring-tier-0,
+  .rl-ring-expanding .rl-ring-tier-1,
+  .rl-ring-expanding .rl-ring-tier-2,
+  .rl-ring-expanding .rl-ring-tier-3,
+  .rl-ring-expanding .rl-ring-core-fade,
+  .rl-ring-contracting .rl-ring-tier-0,
+  .rl-ring-contracting .rl-ring-tier-1,
+  .rl-ring-contracting .rl-ring-tier-2,
+  .rl-ring-contracting .rl-ring-tier-3,
+  .rl-intro-logo-rise,
+  .rl-intro-rise,
+  .rl-card-row,
+  .rl-h-dot,
+  .rl-bell-logo,
+  .rl-bell-rule,
+  .rl-bell-accent,
+  .rl-bell-text,
+  .rl-tri-blink,
+  .rl-marker-blink,
+  .rl-fallback-orbit,
+  .rl-welcome-enter,
+  .rl-welcome-exit,
+  .rl-welcome-rule,
+  .rl-subtitle-in {
+    animation: none !important;
+  }
+
+  .rl-intro-rise,
+  .rl-card-row,
+  .rl-h-dot {
+    opacity: 1 !important;
+    transform: none !important;
+    pointer-events: auto !important;
+  }
+
+  .rl-hud-track {
+    transition: none !important;
+  }
+
+  .rl-warn-row {
+    opacity: 1 !important;
+    animation: none !important;
+  }
+}
+
+@media (max-width: 639px) {
+  .rl-slab {
+    height: 44px;
+  }
+}
+
+/* Login page intentionally keeps sharp right-angle Rhine Lab cards regardless of global Corner Radius */

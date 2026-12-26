@@ -1,0 +1,264 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { DateRangePicker } from '@/components/ui/date-range-picker';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { SortAsc, SortDesc } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { cn } from '@/lib/utils/utils';
+import {
+  DEFAULT_SEARCH_SORT_BY,
+  normalizeSearchSortBy,
+} from '@/lib/utils/constants';
+
+interface SearchSidebarProps {
+  noPadding?: boolean;
+  onSearch: (params: {
+    query?: string;
+    sortBy?: string;
+    sortOrder?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    newonly?: boolean;
+    untaggedonly?: boolean;
+    favoriteonly?: boolean;
+    groupby_tanks?: boolean;
+    category_id?: string;
+  }) => void;
+  loading?: boolean;
+  filters: {
+    sortBy: string;
+    sortOrder: string;
+    dateFrom: string;
+    dateTo: string;
+    newonly: boolean;
+    untaggedonly: boolean;
+    favoriteonly: boolean;
+    groupByTanks: boolean;
+    categoryId: string;
+  };
+}
+
+export function SearchSidebar({ onSearch, loading = false, filters, noPadding = false }: SearchSidebarProps) {
+  const { t } = useLanguage();
+  const [sortBy, setSortBy] = useState(normalizeSearchSortBy(filters.sortBy));
+  const [sortOrder, setSortOrder] = useState(filters.sortOrder);
+  const [dateFrom, setDateFrom] = useState(filters.dateFrom);
+  const [dateTo, setDateTo] = useState(filters.dateTo);
+  const [newonly, setNewonly] = useState(filters.newonly);
+  const [untaggedonly, setUntaggedonly] = useState(filters.untaggedonly);
+  const [favoriteonly, setFavoriteonly] = useState(filters.favoriteonly);
+  const [groupbyTanks, setGroupbyTanks] = useState(filters.groupByTanks);
+  const [mounted, setMounted] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [flankSide, setFlankSide] = useState<'left' | 'right'>('left');
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Measure which horizontal flank of the filter popover has more open viewport space so
+  // DateRangePicker and SortBy Select open beside the filter menu instead of overlapping its switches.
+  useEffect(() => {
+    if (!mounted) return;
+    const updateFlank = () => {
+      const el = containerRef.current;
+      if (!el || typeof window === 'undefined') return;
+      const rect = el.getBoundingClientRect();
+      const leftSpace = rect.left;
+      const rightSpace = window.innerWidth - rect.right;
+      setFlankSide(leftSpace >= rightSpace ? 'left' : 'right');
+    };
+    const raf = window.requestAnimationFrame(updateFlank);
+    window.addEventListener('resize', updateFlank);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', updateFlank);
+    };
+  }, [mounted]);
+
+  useEffect(() => {
+    if (!mounted) return;
+
+    setSortBy(normalizeSearchSortBy(filters.sortBy));
+    setSortOrder(filters.sortOrder);
+    setDateFrom(filters.dateFrom);
+    setDateTo(filters.dateTo);
+    setNewonly(filters.newonly);
+    setUntaggedonly(filters.untaggedonly);
+    setFavoriteonly(filters.favoriteonly);
+    setGroupbyTanks(filters.groupByTanks);
+  }, [
+    mounted,
+    filters.dateFrom,
+    filters.dateTo,
+    filters.favoriteonly,
+    filters.groupByTanks,
+    filters.newonly,
+    filters.sortBy,
+    filters.sortOrder,
+    filters.untaggedonly,
+  ]);
+
+  const handleSearch = () => {
+    if (!mounted) return;
+
+    const categoryParam = filters.categoryId !== 'all' ? filters.categoryId : undefined;
+    onSearch({
+      sortBy,
+      sortOrder,
+      dateFrom,
+      dateTo,
+      newonly,
+      untaggedonly,
+      favoriteonly,
+      groupby_tanks: groupbyTanks,
+      category_id: categoryParam,
+    });
+  };
+
+  const handleReset = () => {
+    if (!mounted) return;
+
+    const categoryParam = filters.categoryId !== 'all' ? filters.categoryId : undefined;
+    setSortBy(DEFAULT_SEARCH_SORT_BY);
+    setSortOrder('desc');
+    setDateFrom('');
+    setDateTo('');
+    setNewonly(false);
+    setUntaggedonly(false);
+    setFavoriteonly(false);
+    setGroupbyTanks(true);
+    onSearch({
+      sortBy: DEFAULT_SEARCH_SORT_BY,
+      sortOrder: 'desc',
+      dateFrom: '',
+      dateTo: '',
+      newonly: false,
+      untaggedonly: false,
+      favoriteonly: false,
+      groupby_tanks: true,
+      category_id: categoryParam,
+    });
+  };
+
+  return (
+    <div ref={containerRef} className={cn("space-y-3.5", noPadding ? "pt-0" : "px-4 pt-4 pb-4 sm:p-4")}>
+      <div className="space-y-2">
+        <DateRangePicker
+          value={{ from: dateFrom, to: dateTo }}
+          onChange={(next) => {
+            setDateFrom(next.from || '');
+            setDateTo(next.to || '');
+          }}
+          placeholder={t('search.dateRange')}
+          popoverSide={flankSide}
+          popoverAlign="start"
+          popoverSideOffset={14}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Select value={sortBy} onValueChange={setSortBy}>
+          <SelectTrigger aria-label={t('search.sortBy')} title={t('search.sortBy')} className="whitespace-nowrap">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent
+            className="z-[80]"
+            side={flankSide}
+            align="start"
+            sideOffset={14}
+            collisionPadding={8}
+          >
+            <SelectItem value="relevance">{t('home.relevance')}</SelectItem>
+            <SelectItem value="lastread">{t('home.lastRead')}</SelectItem>
+            <SelectItem value="created_at">{t('home.createdAt')}</SelectItem>
+            <SelectItem value="release_at">{t('home.releaseAt')}</SelectItem>
+            <SelectItem value="updated_at">{t('home.updatedAt')}</SelectItem>
+            <SelectItem value="title">{t('home.titleSort')}</SelectItem>
+            <SelectItem value="pagecount">{t('home.pageCount')}</SelectItem>
+            <SelectItem value="_default">{t('settings.smartFilterDefault')}</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            variant={sortOrder === 'asc' ? 'default' : 'outline'}
+            onClick={() => setSortOrder('asc')}
+            className="flex-1"
+          >
+            <SortAsc className="w-4 h-4 mr-1" />
+            {t('common.asc')}
+          </Button>
+          <Button
+            size="sm"
+            variant={sortOrder === 'desc' ? 'default' : 'outline'}
+            onClick={() => setSortOrder('desc')}
+            className="flex-1"
+          >
+            <SortDesc className="w-4 h-4 mr-1" />
+            {t('common.desc')}
+          </Button>
+        </div>
+      </div>
+
+      <div className="space-y-2.5 border-y py-3">
+        <div className="flex items-center justify-between gap-6">
+          <label htmlFor="newonly" className="whitespace-nowrap text-sm">
+            {t('search.newOnly')}
+          </label>
+          <Switch
+            id="newonly"
+            checked={newonly}
+            onCheckedChange={setNewonly}
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-6">
+          <label htmlFor="untaggedonly" className="whitespace-nowrap text-sm">
+            {t('search.untaggedOnly')}
+          </label>
+          <Switch
+            id="untaggedonly"
+            checked={untaggedonly}
+            onCheckedChange={setUntaggedonly}
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-6">
+          <label htmlFor="favoriteonly" className="whitespace-nowrap text-sm">
+            {t('search.favoriteOnly')}
+          </label>
+          <Switch
+            id="favoriteonly"
+            checked={favoriteonly}
+            onCheckedChange={setFavoriteonly}
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-6">
+          <label htmlFor="groupbyTanks" className="whitespace-nowrap text-sm">
+            {t('search.groupByTanks')}
+          </label>
+          <Switch
+            id="groupbyTanks"
+            checked={groupbyTanks}
+            onCheckedChange={setGroupbyTanks}
+          />
+        </div>
+      </div>
+
+      <div className="flex gap-2">
+        <Button onClick={handleSearch} disabled={loading} className="flex-1">
+          {loading ? t('common.loading') : t('common.filter')}
+        </Button>
+        <Button variant="outline" onClick={handleReset} disabled={loading}>
+          {t('common.reset')}
+        </Button>
+      </div>
+    </div>
+  );
+}
