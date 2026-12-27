@@ -1,4 +1,4 @@
-export const RHINE_UI_VERSION = '1.0.0';
+export const RHINE_UI_VERSION = '1.0.1';
 export const RHINE_UI_REPO = 'Evoke-W/lanlu-rhine-ui';
 export const RHINE_UI_REPO_URL = `https://github.com/${RHINE_UI_REPO}`;
 export const RHINE_UI_RELEASES_URL = `${RHINE_UI_REPO_URL}/releases`;

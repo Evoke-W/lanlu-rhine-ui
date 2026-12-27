@@ -214,8 +214,16 @@ export function BaseMediaCard({
   }, [coverNaturalAspectRatio, hasImage, id, imageError, imageSrc, readerTargetId])
 
   const navigateToReader = React.useCallback(() => {
-    if (typeof window !== 'undefined' && window.location.pathname === '/') {
-      setReaderOriginHomeCoverId(id)
+    if (typeof window !== 'undefined') {
+      const currentPath = window.location.pathname || '/';
+      if (currentPath === '/') {
+        setReaderOriginHomeCoverId(id);
+      } else if (currentPath.startsWith('/library')) {
+        setReaderOriginHomeCoverId(id, {
+          surface: 'library',
+          returnUrl: `${currentPath}${window.location.search || ''}`,
+        });
+      }
     }
     armFlightFromCover('reader')
     trackOpenReader()
@@ -227,6 +235,11 @@ export function BaseMediaCard({
       const currentPath = window.location.pathname || '/';
       if (currentPath === '/') {
         setReaderOriginHomeCoverId(id);
+      } else if (currentPath.startsWith('/library')) {
+        setReaderOriginHomeCoverId(id, {
+          surface: 'library',
+          returnUrl: `${currentPath}${window.location.search || ''}`,
+        });
       } else if (type === 'archive' && !currentPath.startsWith('/archive')) {
         setArchiveDetailReturnUrl(id, `${currentPath}${window.location.search || ''}`);
       }

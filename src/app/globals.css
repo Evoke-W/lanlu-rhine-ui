@@ -1136,9 +1136,7 @@ input[type="range"]::-moz-range-thumb {
 /* Scoped native View Transitions API slanted shutter (exact Endfield `--ef-mech` sweep) */
 html[data-rhine-vt-scope='gallery'],
 html[data-rhine-vt-scope='archive-list'],
-html[data-rhine-vt-scope='random-row'],
-html[data-rhine-vt-scope='route-forward'],
-html[data-rhine-vt-scope='route-backward'] {
+html[data-rhine-vt-scope='random-row'] {
   view-transition-name: none;
 }
 
@@ -1211,11 +1209,6 @@ html[data-rhine-vt-scope='archive-list'] [data-rhine-vt='archive-list'] .feed-ca
 
 html[data-rhine-vt-scope='random-row'] [data-rhine-vt='random-row'] {
   view-transition-name: rhine-random-row;
-}
-
-html[data-rhine-vt-scope='route-forward'] [data-rhine-vt='route-stage'],
-html[data-rhine-vt-scope='route-backward'] [data-rhine-vt='route-stage'] {
-  view-transition-name: rhine-route-stage;
 }
 
 html[data-rhine-vt-scope='theme'] [data-rhine-vt] {
@@ -1406,9 +1399,7 @@ html[data-rhine-vt-scope='theme'] [data-rhine-vt] {
 @media (prefers-reduced-motion: no-preference) {
   /* Strict viewport/pane clipping + WAAPI-driven complementary ridge polygons (zero scale, zero ghosting) */
   html[data-rhine-vt-scope='gallery']::view-transition-group(rhine-gallery),
-  html[data-rhine-vt-scope='random-row']::view-transition-group(rhine-random-row),
-  html[data-rhine-vt-scope='route-forward']::view-transition-group(rhine-route-stage),
-  html[data-rhine-vt-scope='route-backward']::view-transition-group(rhine-route-stage) {
+  html[data-rhine-vt-scope='random-row']::view-transition-group(rhine-random-row) {
     overflow: clip;
     clip-path: inset(0);
     z-index: 10;
@@ -1447,9 +1438,7 @@ html[data-rhine-vt-scope='theme'] [data-rhine-vt] {
   }
 
   html[data-rhine-vt-scope='gallery']::view-transition-new(rhine-ridge-curtain),
-  html[data-rhine-vt-scope='route']::view-transition-new(rhine-ridge-curtain),
-  html[data-rhine-vt-scope='route-forward']::view-transition-new(rhine-ridge-curtain),
-  html[data-rhine-vt-scope='route-backward']::view-transition-new(rhine-ridge-curtain) {
+  html[data-rhine-vt-scope='route']::view-transition-new(rhine-ridge-curtain) {
     animation: rhine-vt-hold 420ms linear both;
     mix-blend-mode: normal;
   }
@@ -1462,11 +1451,7 @@ html[data-rhine-vt-scope='theme'] [data-rhine-vt] {
   html[data-rhine-vt-scope='gallery']::view-transition-old(rhine-gallery),
   html[data-rhine-vt-scope='gallery']::view-transition-new(rhine-gallery),
   html[data-rhine-vt-scope='route']::view-transition-old(root),
-  html[data-rhine-vt-scope='route']::view-transition-new(root),
-  html[data-rhine-vt-scope='route-forward']::view-transition-old(rhine-route-stage),
-  html[data-rhine-vt-scope='route-forward']::view-transition-new(rhine-route-stage),
-  html[data-rhine-vt-scope='route-backward']::view-transition-old(rhine-route-stage),
-  html[data-rhine-vt-scope='route-backward']::view-transition-new(rhine-route-stage) {
+  html[data-rhine-vt-scope='route']::view-transition-new(root) {
     animation: rhine-vt-hold 420ms linear both;
     mix-blend-mode: normal;
   }
@@ -1495,6 +1480,20 @@ html[data-rhine-vt-scope='theme'] [data-rhine-vt] {
   html[data-rhine-vt-scope='theme']::view-transition-new(root) {
     z-index: 2;
   }
+}
+
+/* Custom JSX toasts (e.g. RhineWarningToast) own their own frame; strip Sonner default outer card styling so no rounded shell peeks out on mobile */
+[data-sonner-toast][data-styled='false'],
+[data-sonner-toast].rhine-sonner-custom-host {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  clip-path: none !important;
+  width: fit-content !important;
+  max-width: calc(100vw - 1.5rem) !important;
+  margin-inline: auto !important;
 }
 
 @keyframes rhine-theme-circle-wipe {
@@ -2978,22 +2977,22 @@ html[data-rhine-header-phase='expanding'] .rhine-header-blade-core {
  * (Manga gallery covers intentionally excluded to remain square)
  * ============================================================================ */
 :root {
-  --rhine-glass-panel-alpha-light: 0.141;
-  --rhine-glass-panel-alpha-dark: 0.138;
-  --rhine-glass-card-alpha-light: 0.141;
-  --rhine-glass-card-alpha-dark: 0.138;
-  --rhine-glass-nav-alpha-light: 0.141;
-  --rhine-glass-nav-alpha-dark: 0.138;
-  --rhine-glass-input-alpha-light: 0.221;
-  --rhine-glass-input-alpha-dark: 0.218;
-  --rhine-glass-overlay-alpha-light: 0.816;
-  --rhine-glass-overlay-alpha-dark: 0.808;
-  --rhine-glass-overlay-input-alpha-light: 0.896;
-  --rhine-glass-overlay-input-alpha-dark: 0.888;
-  --rhine-glass-panel-blur: 4.4px;
-  --rhine-glass-overlay-blur: 11.5px;
-  --rhine-glass-blur: 4.4px;
-  --rhine-glass-sat: 145%;
+  --rhine-glass-panel-alpha-light: 0.094;
+  --rhine-glass-panel-alpha-dark: 0.092;
+  --rhine-glass-card-alpha-light: 0.094;
+  --rhine-glass-card-alpha-dark: 0.092;
+  --rhine-glass-nav-alpha-light: 0.094;
+  --rhine-glass-nav-alpha-dark: 0.092;
+  --rhine-glass-input-alpha-light: 0.174;
+  --rhine-glass-input-alpha-dark: 0.172;
+  --rhine-glass-overlay-alpha-light: 0.72;
+  --rhine-glass-overlay-alpha-dark: 0.713;
+  --rhine-glass-overlay-input-alpha-light: 0.8;
+  --rhine-glass-overlay-input-alpha-dark: 0.793;
+  --rhine-glass-panel-blur: 2.2px;
+  --rhine-glass-overlay-blur: 11px;
+  --rhine-glass-blur: 2.2px;
+  --rhine-glass-sat: 129%;
   --rhine-glass-specular: 0.71;
   --rhine-glass-brightness: 1;
   --rhine-glass-contrast: 1;
@@ -3118,6 +3117,13 @@ html[data-rhine-header-phase='expanding'] .rhine-header-blade-core {
   html[data-rhine-glass-dispersion='on']:not([data-rhine-gpu-profile='lite']):not([data-rhine-flight-active='true']):not([data-rhine-lang-morphing='true']) .rhine-glass-overlay,
   html[data-rhine-glass-dispersion='on']:not([data-rhine-gpu-profile='lite']):not([data-rhine-flight-active='true']):not([data-rhine-lang-morphing='true']) .rhine-glass-bar {
     backdrop-filter: blur(var(--rhine-glass-overlay-blur)) saturate(var(--rhine-glass-sat)) brightness(var(--rhine-glass-brightness, 1)) contrast(var(--rhine-glass-contrast, 1)) url(#rhine-glass-dispersion-filter);
+  }
+
+  html[data-rhine-glass-dispersion='on'] [data-rhine-glass-expanding='true'] .rhine-glass-overlay,
+  html[data-rhine-glass-dispersion='on'] [data-rhine-glass-expanding='true'] .rhine-glass-bar,
+  html[data-rhine-glass-dispersion='on'] .rhine-glass-overlay[data-rhine-glass-expanding='true'],
+  html[data-rhine-glass-dispersion='on'] .rhine-glass-bar[data-rhine-glass-expanding='true'] {
+    backdrop-filter: blur(var(--rhine-glass-overlay-blur)) saturate(var(--rhine-glass-sat)) brightness(var(--rhine-glass-brightness, 1)) contrast(var(--rhine-glass-contrast, 1)) !important;
   }
 }
 
@@ -3416,17 +3422,35 @@ html[data-rhine-corner-mode='rounded'] .rhine-checkbox {
   border-radius: min(var(--rhine-r-chip), 6px) !important;
 }
 
-/* Segmented Tabs clean rounded pill styling in rounded mode (removes sharp bottom underline bar) */
-html[data-rhine-corner-mode='rounded'] .rhine-tabs-trigger:not([data-rhine-library-nav='true'])[data-state='active'] {
-  border-bottom-color: transparent !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), inset 0 0 0 1px hsl(var(--rhine-accent) / 0.55);
+/* Segmented Tabs: flush bottom accent bar in chamfer mode, aligned border outline in rounded mode */
+.rhine-tabs-trigger:not([data-rhine-library-nav='true']):not([data-rhine-sliding-tab='true'])[data-state='active']::after,
+.rhine-library-tab-pill::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background-color: hsl(var(--rhine-accent));
+  pointer-events: none;
 }
 
-/* Library sidebar navigation tabs match Home/Settings sidebar card radii & aligned active accent bar */
+html[data-rhine-corner-mode='rounded'] .rhine-tabs-trigger:not([data-rhine-library-nav='true']):not([data-rhine-sliding-tab='true'])[data-state='active']::after,
+html[data-rhine-corner-mode='rounded'] .rhine-library-tab-pill::after {
+  display: none;
+}
+
+html[data-rhine-corner-mode='rounded'] .rhine-tabs-trigger:not([data-rhine-library-nav='true']):not([data-rhine-sliding-tab='true'])[data-state='active'],
+html[data-rhine-corner-mode='rounded'] .rhine-library-tab-pill {
+  border-color: hsl(var(--rhine-accent) / 0.68) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+/* Library sidebar navigation tabs match Home/Settings sidebar card radii & flush left accent bar */
 [data-rhine-library-nav='true'] {
   position: relative;
+  overflow: hidden;
   border-radius: var(--rhine-r-card) !important;
-  border-bottom-width: 1px !important;
 }
 [data-rhine-library-nav='true'][data-state='active']::before {
   content: '';
@@ -3437,11 +3461,12 @@ html[data-rhine-corner-mode='rounded'] .rhine-tabs-trigger:not([data-rhine-libra
   width: 4px;
   background-color: hsl(var(--rhine-accent));
   pointer-events: none;
+  transition: left 180ms cubic-bezier(0.23, 1, 0.32, 1), top 180ms cubic-bezier(0.23, 1, 0.32, 1), bottom 180ms cubic-bezier(0.23, 1, 0.32, 1), border-radius 180ms ease;
 }
 html[data-rhine-corner-mode='rounded'] [data-rhine-library-nav='true'][data-state='active']::before {
   left: 6px;
-  top: 8px;
-  bottom: 8px;
+  top: 7px;
+  bottom: 7px;
   width: 3.5px;
   border-radius: 9999px;
 }
@@ -3615,5 +3640,46 @@ html[data-rhine-corner-mode='rounded'] .rhine-reader-loading-pill-bevel {
   .rhine-apple-popover[data-closing='true'] {
     animation-duration: 90ms !important;
     filter: none !important;
+  }
+}
+
+/* Smooth horizontal pill-shortening with directional text wipe-out for responsive top navigation bars */
+.rhine-pill-label-collapse,
+.rhine-pill-label-collapse-xl {
+  display: inline-grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    grid-template-columns 300ms cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (min-width: 640px) {
+  .rhine-pill-label-collapse {
+    grid-template-columns: 1fr;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (min-width: 1280px) {
+  .rhine-pill-label-collapse-xl {
+    grid-template-columns: 1fr;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.rhine-pill-label-inner {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rhine-pill-label-collapse,
+  .rhine-pill-label-collapse-xl {
+    transition-duration: 100ms;
   }
 }

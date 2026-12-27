@@ -428,7 +428,7 @@ export function PluginInstallDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <DialogBody className="flex h-[420px] max-h-[68dvh] flex-col overflow-hidden">
+        <DialogBody className="flex h-[min(420px,62dvh)] max-h-full flex-col overflow-hidden">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col">
             <TabsList className="grid w-full shrink-0 grid-cols-2">
               <TabsTrigger value="store">{t('settings.pluginStore')}</TabsTrigger>

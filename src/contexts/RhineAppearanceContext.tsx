@@ -17,7 +17,7 @@ export const RHINE_DPR_CAP_STORAGE_KEY = 'rhine.ui.dprCap';
 export const RHINE_CATEGORY_ROWS_PAGE_SIZE_STORAGE_KEY = 'rhine.ui.categoryRowsPageSize';
 export const RHINE_COVER_CROP_STORAGE_KEY = 'rhine.ui.coverCrop';
 const RHINE_DEFAULTS_VERSION_KEY = 'rhine.ui.defaultsVersion';
-const CURRENT_DEFAULTS_VERSION = '6';
+const CURRENT_DEFAULTS_VERSION = '7';
 
 export type RhineGpuProfile = 'auto' | 'high' | 'balanced' | 'lite';
 export type RhineDprCap = 0.75 | 1 | 1.5 | 2;
@@ -27,11 +27,11 @@ export const MIN_CATEGORY_ROWS_PAGE_SIZE = 5;
 export const MAX_CATEGORY_ROWS_PAGE_SIZE = 200;
 export const DEFAULT_COVER_CROP = false;
 
-export const DEFAULT_PANEL_BLUR_LEVEL = 22;
-export const DEFAULT_OVERLAY_BLUR_LEVEL = 52;
-export const DEFAULT_TINT_LEVEL = 15;
-export const DEFAULT_OVERLAY_TINT_LEVEL = 85;
-export const DEFAULT_DISPERSION_LEVEL = 25;
+export const DEFAULT_PANEL_BLUR_LEVEL = 12;
+export const DEFAULT_OVERLAY_BLUR_LEVEL = 50;
+export const DEFAULT_TINT_LEVEL = 10;
+export const DEFAULT_OVERLAY_TINT_LEVEL = 75;
+export const DEFAULT_DISPERSION_LEVEL = 100;
 export const DEFAULT_SPECULAR_LEVEL = 75;
 export const DEFAULT_CORNER_LEVEL = 0;
 export const DEFAULT_ADAPTIVE_LUMINANCE = true;
@@ -494,50 +494,41 @@ export function RhineAppearanceProvider({ children }: { children: React.ReactNod
           readNum(RHINE_OVERLAY_TINT_STORAGE_KEY, setOverlayTintLevelState);
           readNum(RHINE_DISPERSION_STORAGE_KEY, setDispersionLevelState);
           readNum(RHINE_SPECULAR_STORAGE_KEY, setSpecularLevelState);
+          readNum(RHINE_CORNER_STORAGE_KEY, setCornerLevelState);
 
           const rawAdaptive = window.localStorage.getItem(RHINE_ADAPTIVE_LUMINANCE_STORAGE_KEY);
           if (rawAdaptive !== null) setAdaptiveLuminanceState(rawAdaptive === '1' || rawAdaptive === 'true');
 
           setGpuProfileState(normalizeGpuProfile(window.localStorage.getItem(RHINE_GPU_PROFILE_STORAGE_KEY)));
           setDprCapState(normalizeDprCap(window.localStorage.getItem(RHINE_DPR_CAP_STORAGE_KEY)));
-        } else if (storedVer === '5') {
-          // v6 defaults migration: preserve user's optical settings & corner choice, update DPR cap default to 1.5
-          readNum(RHINE_PANEL_BLUR_STORAGE_KEY, setPanelBlurLevelState);
-          readNum(RHINE_OVERLAY_BLUR_STORAGE_KEY, setOverlayBlurLevelState);
-          readNum(RHINE_TINT_STORAGE_KEY, setTintLevelState);
-          readNum(RHINE_OVERLAY_TINT_STORAGE_KEY, setOverlayTintLevelState);
-          readNum(RHINE_DISPERSION_STORAGE_KEY, setDispersionLevelState);
-          readNum(RHINE_SPECULAR_STORAGE_KEY, setSpecularLevelState);
-          readNum(RHINE_CORNER_STORAGE_KEY, setCornerLevelState);
-          const rawAdaptive = window.localStorage.getItem(RHINE_ADAPTIVE_LUMINANCE_STORAGE_KEY);
-          if (rawAdaptive !== null) setAdaptiveLuminanceState(rawAdaptive === '1' || rawAdaptive === 'true');
-          setDprCapState(DEFAULT_DPR_CAP);
-          setGpuProfileState(normalizeGpuProfile(window.localStorage.getItem(RHINE_GPU_PROFILE_STORAGE_KEY)));
+          const rawCatPageSize = window.localStorage.getItem(RHINE_CATEGORY_ROWS_PAGE_SIZE_STORAGE_KEY);
+          if (rawCatPageSize !== null) {
+            setCategoryRowsPageSizeState(normalizeCategoryRowsPageSize(rawCatPageSize));
+          }
+          const rawCoverCrop = window.localStorage.getItem(RHINE_COVER_CROP_STORAGE_KEY);
+          if (rawCoverCrop !== null) {
+            setCoverCropState(rawCoverCrop === '1' || rawCoverCrop === 'true');
+          }
         } else {
-          // Fresh / legacy defaults migration: corner=0, dprCap=1.5, adaptiveLuminance=true
-          readNum(RHINE_PANEL_BLUR_STORAGE_KEY, setPanelBlurLevelState);
-          readNum(RHINE_OVERLAY_BLUR_STORAGE_KEY, setOverlayBlurLevelState);
-          readNum(RHINE_TINT_STORAGE_KEY, setTintLevelState);
-          readNum(RHINE_OVERLAY_TINT_STORAGE_KEY, setOverlayTintLevelState);
-          readNum(RHINE_DISPERSION_STORAGE_KEY, setDispersionLevelState);
-          readNum(RHINE_SPECULAR_STORAGE_KEY, setSpecularLevelState);
-          setCornerLevelState(DEFAULT_CORNER_LEVEL);
-          setDprCapState(DEFAULT_DPR_CAP);
+          // v7 defaults migration: apply NAS-tuned optical/layout defaults while preserving user's corner choice
+          setPanelBlurLevelState(DEFAULT_PANEL_BLUR_LEVEL);
+          setOverlayBlurLevelState(DEFAULT_OVERLAY_BLUR_LEVEL);
+          setTintLevelState(DEFAULT_TINT_LEVEL);
+          setOverlayTintLevelState(DEFAULT_OVERLAY_TINT_LEVEL);
+          setDispersionLevelState(DEFAULT_DISPERSION_LEVEL);
+          setSpecularLevelState(DEFAULT_SPECULAR_LEVEL);
           setAdaptiveLuminanceState(DEFAULT_ADAPTIVE_LUMINANCE);
-          setGpuProfileState(normalizeGpuProfile(window.localStorage.getItem(RHINE_GPU_PROFILE_STORAGE_KEY)));
+          setGpuProfileState(DEFAULT_GPU_PROFILE);
+          setDprCapState(DEFAULT_DPR_CAP);
+          setCategoryRowsPageSizeState(DEFAULT_CATEGORY_ROWS_PAGE_SIZE);
+          setCoverCropState(DEFAULT_COVER_CROP);
+          if (storedVer === '5' || storedVer === '6') {
+            readNum(RHINE_CORNER_STORAGE_KEY, setCornerLevelState);
+          } else {
+            setCornerLevelState(DEFAULT_CORNER_LEVEL);
+          }
         }
         window.localStorage.setItem(RHINE_DEFAULTS_VERSION_KEY, CURRENT_DEFAULTS_VERSION);
-        if (storedVer === CURRENT_DEFAULTS_VERSION) {
-          readNum(RHINE_CORNER_STORAGE_KEY, setCornerLevelState);
-        }
-        const rawCatPageSize = window.localStorage.getItem(RHINE_CATEGORY_ROWS_PAGE_SIZE_STORAGE_KEY);
-        if (rawCatPageSize !== null) {
-          setCategoryRowsPageSizeState(normalizeCategoryRowsPageSize(rawCatPageSize));
-        }
-        const rawCoverCrop = window.localStorage.getItem(RHINE_COVER_CROP_STORAGE_KEY);
-        if (rawCoverCrop !== null) {
-          setCoverCropState(rawCoverCrop === '1' || rawCoverCrop === 'true');
-        }
       } catch {
         // Ignore storage access errors
       }

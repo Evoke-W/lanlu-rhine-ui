@@ -54,7 +54,7 @@ const DialogHeader: React.FC<{ className?: string; children: React.ReactNode }> 
   className,
   children
 }) => (
-  <div className={cn("flex flex-col gap-1.5 text-center sm:text-left px-4 sm:px-6 pt-4 sm:pt-6 pb-4", className)}>
+  <div className={cn("shrink-0 flex flex-col gap-1.5 text-center sm:text-left px-4 sm:px-6 pt-4 sm:pt-6 pb-4", className)}>
     {children}
   </div>
 )
@@ -171,8 +171,10 @@ const DialogContent: React.FC<{
   const content = (
     <div
       className={cn(
-        "fixed inset-0 z-modal-overlay flex motion-reduce:transition-none",
-        isMobile ? "items-end justify-center" : "items-center justify-center p-4"
+        "fixed inset-0 h-dvh z-modal-overlay flex motion-reduce:transition-none",
+        isMobile
+          ? "items-end justify-center px-2.5 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]"
+          : "items-center justify-center p-4 sm:p-6"
       )}
       onWheel={(e) => e.stopPropagation()}
     >
@@ -211,14 +213,14 @@ const DialogContent: React.FC<{
           "rhine-glass-overlay rhine-radius-dialog relative z-modal-content w-full border border-border/85 border-t-2 border-t-rhine-accent overflow-hidden flex flex-col will-change-transform motion-reduce:transition-none",
           !active && "pointer-events-none",
           isMobile
-            ? "mx-2.5 mb-[calc(env(safe-area-inset-bottom)+0.75rem)] w-[calc(100%-1.25rem)] max-h-[84vh]"
-            : cn("max-h-[90vh]", sizeClasses[size]),
+            ? "max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-2.5rem)]"
+            : cn("max-h-[min(86dvh,calc(100dvh-3rem))]", sizeClasses[size]),
           className
         )}
         onClick={(e) => e.stopPropagation()}
         onWheel={(e) => e.stopPropagation()}
       >
-        {isMobile && <div className="mx-auto mt-2 h-1.5 w-12 rounded-full bg-muted" />}
+        {isMobile && <div className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-muted" />}
         {children}
       </div>
     </div>
@@ -232,7 +234,7 @@ const DialogBody: React.FC<{ className?: string; children: React.ReactNode }> = 
   className,
   children
 }) => (
-  <div className={cn("flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-5", className)}>
+  <div className={cn("flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-5", className)}>
     {children}
   </div>
 )
@@ -242,7 +244,7 @@ const DialogFooter: React.FC<{ className?: string; children: React.ReactNode }> 
   children
 }) => (
   <div className={cn(
-    "mt-auto flex flex-col-reverse gap-2 sm:flex-row sm:justify-end px-4 sm:px-6 pt-4 pb-6 border-t",
+    "mt-auto shrink-0 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end px-4 sm:px-6 pt-4 pb-6 border-t",
     className
   )}>
     {children}

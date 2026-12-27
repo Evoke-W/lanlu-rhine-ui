@@ -178,6 +178,26 @@ function computeThumbnailRowHeight(width: number, columns: number): number {
   return Math.max(64, itemWidth / DEFAULT_ASPECT_RATIO) + THUMB_CAPTION_HEIGHT_PX + GRID_GAP_PX;
 }
 
+const THUMBNAIL_LEADING_CACHE_LIMIT = 32;
+const thumbnailLeadingCache = new Map<string, { leadingSlots: number; columns: number }>();
+
+function writeThumbnailLeadingCache(key: string, leadingSlots: number, columns: number) {
+  if (!key) return;
+  if (leadingSlots <= 0) {
+    thumbnailLeadingCache.delete(key);
+    return;
+  }
+  if (thumbnailLeadingCache.has(key)) {
+    thumbnailLeadingCache.delete(key);
+  }
+  thumbnailLeadingCache.set(key, { leadingSlots, columns });
+  while (thumbnailLeadingCache.size > THUMBNAIL_LEADING_CACHE_LIMIT) {
+    const oldest = thumbnailLeadingCache.keys().next().value;
+    if (oldest === undefined) break;
+    thumbnailLeadingCache.delete(oldest);
+  }
+}
+
 export function MasonryThumbnailGrid({
   pages,
   currentPage,
@@ -200,9 +220,18 @@ export function MasonryThumbnailGrid({
   const [contentPadding, setContentPadding] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const [videoReadyMap, setVideoReadyMap] = useState<Record<string, boolean>>({});
   const datasetScopeKey = `${archiveId ?? ''}:${pages.length > 0 ? ArchiveService.getPagePrimaryKey(pages[0]) || '0' : ''}`;
-  const [leadingState, setLeadingState] = useState<{ scopeKey: string; count: number }>({
-    scopeKey: datasetScopeKey,
-    count: 0,
+  const [leadingState, setLeadingState] = useState<{ scopeKey: string; count: number }>(() => {
+    if (
+      typeof initialScrollTop === 'number' &&
+      initialScrollTop > TOP_NORMALIZE_THRESHOLD_PX &&
+      datasetScopeKey
+    ) {
+      const cached = thumbnailLeadingCache.get(datasetScopeKey);
+      if (cached && cached.leadingSlots > 0) {
+        return { scopeKey: datasetScopeKey, count: cached.leadingSlots };
+      }
+    }
+    return { scopeKey: datasetScopeKey, count: 0 };
   });
   const leadingSlots = leadingState.scopeKey === datasetScopeKey ? leadingState.count : 0;
   const magneticSpringRef = useRef<GridMagneticScaleController | null>(null);
@@ -215,6 +244,7 @@ export function MasonryThumbnailGrid({
     expectedWidth: number;
     expectedLeadingSlots: number;
     allowSameColumns?: boolean;
+    preserveAnchoredScroll?: boolean;
     directionOverride?: 'widen' | 'narrow';
   } | null>(null);
   const pendingMagneticChaseRef = useRef<{
@@ -234,6 +264,8 @@ export function MasonryThumbnailGrid({
     }
   }, []);
 
+  const evaluateBottomAlignFromLiveViewportRef = useRef<() => void>(() => {});
+
   const touchResizeSessionAnchor = useCallback(() => {
     if (typeof window === 'undefined') return;
     if (resizeSessionTimerRef.current !== null) {
@@ -242,6 +274,7 @@ export function MasonryThumbnailGrid({
     resizeSessionTimerRef.current = window.setTimeout(() => {
       resizeSessionAnchorRef.current = null;
       resizeSessionTimerRef.current = null;
+      evaluateBottomAlignFromLiveViewportRef.current();
     }, 420);
   }, []);
 
@@ -334,6 +367,79 @@ export function MasonryThumbnailGrid({
   });
 
   useEffect(() => {
+    if (!datasetScopeKey || gridLayout.columns <= 0) return;
+    writeThumbnailLeadingCache(datasetScopeKey, leadingSlots, gridLayout.columns);
+  }, [datasetScopeKey, gridLayout.columns, leadingSlots]);
+
+  const evaluateBottomAlignFromLiveViewport = useCallback(() => {
+    const scrollElement = scrollRef.current;
+    const prev = latestMetricsRef.current;
+    if (!scrollElement || pendingReflowRef.current) return;
+    if (
+      prev.columns <= 1 ||
+      prev.pages.length <= prev.columns ||
+      prev.contentWidth <= 0 ||
+      prev.viewportHeight <= 0 ||
+      prev.totalHeight <= prev.viewportHeight + 160
+    ) {
+      return;
+    }
+    const liveTop = scrollElement.scrollTop;
+    const liveRelativeTop = Math.max(0, liveTop - prev.paddingTop);
+    if (liveRelativeTop <= Math.max(200, prev.viewportHeight * 0.45)) {
+      return;
+    }
+    const tailLeading = (prev.columns - (prev.pages.length % prev.columns)) % prev.columns;
+    const distanceToBottom = prev.totalHeight - (liveRelativeTop + prev.viewportHeight);
+    if (distanceToBottom <= BOTTOM_ALIGN_THRESHOLD_PX && tailLeading !== prev.leadingSlots) {
+      const nextPreview = buildVirtualMasonryLayout({
+        items: prev.pages,
+        containerWidth: prev.contentWidth,
+        gap: GRID_GAP_PX,
+        ordering: 'row-major',
+        leadingSlots: tailLeading,
+        getColumns: () => prev.columns,
+        getItemKey: prev.getLayoutKey,
+        getItemHeight: prev.getUniformItemHeight,
+      });
+      const targetScrollTop = Math.max(0, liveTop + (nextPreview.totalHeight - prev.totalHeight));
+      const innerEl = innerContainerRef.current;
+      if (innerEl && prev.layoutItems.length > 0) {
+        const snapshot = captureGridReflowSnapshot({
+          innerEl,
+          scrollRoot: scrollElement,
+          prevLayoutItems: prev.layoutItems,
+          prevColumns: prev.columns,
+          prevScrollTop: liveTop,
+          prevContainerOffsetTop: prev.paddingTop,
+          prevViewportHeight: prev.viewportHeight,
+        });
+        pendingReflowRef.current = {
+          snapshot,
+          targetScrollTop,
+          expectedColumns: prev.columns,
+          expectedWidth: prev.contentWidth,
+          expectedLeadingSlots: tailLeading,
+          allowSameColumns: true,
+          directionOverride: 'narrow',
+        };
+        pendingMagneticChaseRef.current = null;
+      }
+      setLeadingState({ scopeKey: prev.scopeKey, count: tailLeading });
+      setScrollTop(targetScrollTop);
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    evaluateBottomAlignFromLiveViewportRef.current = evaluateBottomAlignFromLiveViewport;
+  });
+
+  useEffect(() => {
+    if (resizeSessionAnchorRef.current) return;
+    evaluateBottomAlignFromLiveViewport();
+  }, [contentWidth, evaluateBottomAlignFromLiveViewport, gridLayout.columns, gridLayout.totalHeight, viewportHeight]);
+
+  useEffect(() => {
     clearResizeSessionAnchor();
     pendingReflowRef.current = null;
     pendingMagneticChaseRef.current = null;
@@ -361,6 +467,7 @@ export function MasonryThumbnailGrid({
     const paddingLeft = parseFloat(computedStyle.paddingLeft) || 0;
     const paddingRight = parseFloat(computedStyle.paddingRight) || 0;
     const paddingTop = parseFloat(computedStyle.paddingTop) || 0;
+    const paddingBottom = parseFloat(computedStyle.paddingBottom) || 0;
     const nextContentWidth = Math.max(0, scrollElement.clientWidth - paddingLeft - paddingRight);
     const nextViewportHeight = scrollElement.clientHeight;
     const currentScrollTop = scrollElement.scrollTop;
@@ -404,7 +511,7 @@ export function MasonryThumbnailGrid({
         nextLeadingSlots = nextColumns > 1 ? prev.leadingSlots % nextColumns : 0;
       }
 
-      const nextLayoutPreview = buildVirtualMasonryLayout({
+      const preliminaryLayout = buildVirtualMasonryLayout({
         items: prev.pages,
         containerWidth: nextContentWidth,
         gap: GRID_GAP_PX,
@@ -415,15 +522,73 @@ export function MasonryThumbnailGrid({
         getItemHeight: prev.getUniformItemHeight,
       });
 
-      const anchoredScrollTop = computeAnchoredScrollTop({
+      const preliminaryScrollTop = computeAnchoredScrollTop({
         anchor,
-        nextLayoutItems: nextLayoutPreview.layoutItems,
+        nextLayoutItems: preliminaryLayout.layoutItems,
         prevScrollTop: currentScrollTop,
         prevContainerOffsetTop: prev.paddingTop,
         nextContainerOffsetTop: paddingTop,
       });
 
+      const effectiveViewportH =
+        nextViewportHeight > 0 ? nextViewportHeight : prev.viewportHeight;
+      let adjustedForBottom = false;
+      if (
+        !(anchor?.wasAtTop || prevRelativeScrollTop <= 4) &&
+        nextColumns > 1 &&
+        prev.pages.length > nextColumns &&
+        preliminaryLayout.totalHeight > effectiveViewportH + 160
+      ) {
+        const maxPossibleScrollTop = Math.max(
+          0,
+          paddingTop + preliminaryLayout.totalHeight + paddingBottom - effectiveViewportH
+        );
+        const effectiveNextScrollTop = Math.min(preliminaryScrollTop, maxPossibleScrollTop);
+        const effectiveNextRelativeTop = Math.max(0, effectiveNextScrollTop - paddingTop);
+        if (effectiveNextRelativeTop <= TOP_NORMALIZE_THRESHOLD_PX) {
+          if (nextLeadingSlots !== 0) {
+            nextLeadingSlots = 0;
+            adjustedForBottom = true;
+          }
+        } else if (effectiveNextRelativeTop > Math.max(200, effectiveViewportH * 0.45)) {
+          const distanceToBottom =
+            preliminaryLayout.totalHeight - (effectiveNextRelativeTop + effectiveViewportH);
+          if (distanceToBottom <= BOTTOM_ALIGN_THRESHOLD_PX) {
+            const tailLeading = (nextColumns - (prev.pages.length % nextColumns)) % nextColumns;
+            if (tailLeading !== nextLeadingSlots) {
+              nextLeadingSlots = tailLeading;
+              adjustedForBottom = true;
+            }
+          }
+        }
+      }
+
+      const nextLayoutPreview = adjustedForBottom
+        ? buildVirtualMasonryLayout({
+            items: prev.pages,
+            containerWidth: nextContentWidth,
+            gap: GRID_GAP_PX,
+            ordering: 'row-major',
+            leadingSlots: nextLeadingSlots,
+            getColumns: getColumnCount,
+            getItemKey: prev.getLayoutKey,
+            getItemHeight: prev.getUniformItemHeight,
+          })
+        : preliminaryLayout;
+
+      const anchoredScrollTop = adjustedForBottom
+        ? computeAnchoredScrollTop({
+            anchor,
+            nextLayoutItems: nextLayoutPreview.layoutItems,
+            prevScrollTop: currentScrollTop,
+            prevContainerOffsetTop: prev.paddingTop,
+            nextContainerOffsetTop: paddingTop,
+          })
+        : preliminaryScrollTop;
+
       const innerEl = innerContainerRef.current;
+      const sameColumnsLeadingChange =
+        nextColumns === prev.columns && nextLeadingSlots !== prev.leadingSlots;
       if ((nextColumns !== prev.columns || nextLeadingSlots !== prev.leadingSlots) && innerEl) {
         const existingPending = pendingReflowRef.current;
         const snapshot =
@@ -444,6 +609,13 @@ export function MasonryThumbnailGrid({
           expectedColumns: nextColumns,
           expectedWidth: nextContentWidth,
           expectedLeadingSlots: nextLeadingSlots,
+          allowSameColumns: sameColumnsLeadingChange ? true : undefined,
+          preserveAnchoredScroll: sameColumnsLeadingChange ? true : undefined,
+          directionOverride: sameColumnsLeadingChange
+            ? nextLeadingSlots > prev.leadingSlots
+              ? 'narrow'
+              : 'widen'
+            : undefined,
         };
         pendingMagneticChaseRef.current = null;
       } else if (nextContentWidth !== prev.contentWidth && innerEl) {
@@ -516,7 +688,7 @@ export function MasonryThumbnailGrid({
       pendingReflowRef.current = null;
       pendingMagneticChaseRef.current = null;
       spring.snap(innerEl, contentWidth, computeRowH);
-      if (!pendingReflow.allowSameColumns) {
+      if (!pendingReflow.allowSameColumns || pendingReflow.preserveAnchoredScroll) {
         const liveTop = scrollElement?.scrollTop ?? 0;
         const exactTarget = resizeSessionAnchorRef.current
           ? computeAnchoredScrollTop({

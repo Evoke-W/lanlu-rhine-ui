@@ -31,9 +31,18 @@ export interface HomeStateSnapshot {
   savedAt: number;
 }
 
+export interface HomeMasonryPhaseState {
+  scopeKey: string;
+  anchorIndex: number;
+  bottomFlush: boolean;
+  columns: number;
+  savedAt: number;
+}
+
 const SNAPSHOT_TTL_MS = 10 * 60 * 1000;
 
 let cachedSnapshot: HomeStateSnapshot | null = null;
+let cachedHomeMasonryPhase: HomeMasonryPhaseState | null = null;
 
 function normalizeSearch(search: string): string {
   const params = new URLSearchParams(search || '');
@@ -52,11 +61,43 @@ export function saveHomeSnapshot(snapshot: Omit<HomeStateSnapshot, 'savedAt'>): 
 
 export function updateHomeScrollTop(scrollTop: number): void {
   if (!cachedSnapshot) return;
-  cachedSnapshot.scrollTop = Math.max(0, scrollTop);
+  const clamped = Math.max(0, scrollTop);
+  cachedSnapshot.scrollTop = clamped;
+  if (clamped <= 48 && cachedHomeMasonryPhase) {
+    cachedHomeMasonryPhase = null;
+  }
+}
+
+export function saveHomeMasonryPhase(phase: Omit<HomeMasonryPhaseState, 'savedAt'>): void {
+  if (!phase.scopeKey) {
+    cachedHomeMasonryPhase = null;
+    return;
+  }
+  cachedHomeMasonryPhase = {
+    scopeKey: phase.scopeKey,
+    anchorIndex: Math.max(0, Math.trunc(phase.anchorIndex)),
+    bottomFlush: Boolean(phase.bottomFlush),
+    columns: Math.max(0, Math.trunc(phase.columns)),
+    savedAt: Date.now(),
+  };
+}
+
+export function getHomeMasonryPhase(scopeKey: string): HomeMasonryPhaseState | null {
+  if (!cachedHomeMasonryPhase || !scopeKey) return null;
+  if (Date.now() - cachedHomeMasonryPhase.savedAt > SNAPSHOT_TTL_MS) {
+    cachedHomeMasonryPhase = null;
+    return null;
+  }
+  if (cachedHomeMasonryPhase.scopeKey !== scopeKey) return null;
+  return cachedHomeMasonryPhase;
+}
+
+export function clearHomeMasonryPhase(): void {
+  cachedHomeMasonryPhase = null;
 }
 
 export function updateHomeSnapshotProgress(archiveId: string, page: number): void {
-  if (!cachedSnapshot || !archiveId) return;
+  if (!archiveId) return;
   const normalized = Math.max(0, Math.trunc(page));
   const patchList = (list: Array<Archive | Tankoubon>) =>
     list.map((item) =>
@@ -64,12 +105,20 @@ export function updateHomeSnapshotProgress(archiveId: string, page: number): voi
         ? { ...item, progress: normalized, isnew: false }
         : item
     );
-  cachedSnapshot.archives = patchList(cachedSnapshot.archives);
-  const nextRows: Record<string, (Archive | Tankoubon)[]> = {};
-  for (const [key, items] of Object.entries(cachedSnapshot.categoryRows)) {
-    nextRows[key] = patchList(items);
+  if (cachedSnapshot) {
+    cachedSnapshot.archives = patchList(cachedSnapshot.archives);
+    const nextRows: Record<string, (Archive | Tankoubon)[]> = {};
+    for (const [key, items] of Object.entries(cachedSnapshot.categoryRows)) {
+      nextRows[key] = patchList(items);
+    }
+    cachedSnapshot.categoryRows = nextRows;
   }
-  cachedSnapshot.categoryRows = nextRows;
+  if (cachedLibrarySnapshot) {
+    cachedLibrarySnapshot.favoriteItems = patchList(cachedLibrarySnapshot.favoriteItems);
+    cachedLibrarySnapshot.historyArchives = cachedLibrarySnapshot.historyArchives.map((item) =>
+      item.arcid === archiveId ? { ...item, progress: normalized, isnew: false } : item
+    );
+  }
 }
 
 export function readMatchingHomeSnapshot(
@@ -102,22 +151,98 @@ export function getLastHomeScrollTop(): number {
 
 export function clearHomeSnapshot(): void {
   cachedSnapshot = null;
+  cachedHomeMasonryPhase = null;
 }
 
 // ============================================================================
-// Reader chained-related return-to-Home origin cover tracker
+// Library (Favorites & Reading History) in-memory snapshot cache
 // ============================================================================
+export type LibraryTabKey = 'favorites' | 'history';
+
+export interface LibraryStateSnapshot {
+  urlPath: string;
+  activeTab: LibraryTabKey;
+  query: string;
+  language: string;
+  favoriteItems: Array<Archive | Tankoubon>;
+  favoritesLoaded: boolean;
+  historyArchives: Archive[];
+  historyLoadedLanguage: string | null;
+  scrollTopByTab: Record<LibraryTabKey, number>;
+  savedAt: number;
+}
+
+let cachedLibrarySnapshot: LibraryStateSnapshot | null = null;
+
+export function saveLibrarySnapshot(snapshot: Omit<LibraryStateSnapshot, 'savedAt'>): void {
+  cachedLibrarySnapshot = {
+    ...snapshot,
+    scrollTopByTab: {
+      favorites: Math.max(0, snapshot.scrollTopByTab.favorites || 0),
+      history: Math.max(0, snapshot.scrollTopByTab.history || 0),
+    },
+    savedAt: Date.now(),
+  };
+}
+
+export function readLibrarySnapshot(language?: string): LibraryStateSnapshot | null {
+  if (!cachedLibrarySnapshot) return null;
+  if (Date.now() - cachedLibrarySnapshot.savedAt > SNAPSHOT_TTL_MS) {
+    cachedLibrarySnapshot = null;
+    return null;
+  }
+  if (language && cachedLibrarySnapshot.language !== language) {
+    return null;
+  }
+  return cachedLibrarySnapshot;
+}
+
+export function updateLibraryScrollTop(tab: LibraryTabKey, scrollTop: number): void {
+  if (!cachedLibrarySnapshot) return;
+  cachedLibrarySnapshot.scrollTopByTab[tab] = Math.max(0, scrollTop);
+  cachedLibrarySnapshot.savedAt = Date.now();
+}
+
+export function getLastLibraryUrl(): string {
+  if (!cachedLibrarySnapshot) return '/library?tab=favorites';
+  return cachedLibrarySnapshot.urlPath || `/library?tab=${cachedLibrarySnapshot.activeTab}`;
+}
+
+export function clearLibrarySnapshot(): void {
+  cachedLibrarySnapshot = null;
+}
+
+// ============================================================================
+// Reader chained-related return-to-Home / Library origin cover tracker
+// ============================================================================
+export type ReaderOriginSurface = 'home' | 'library';
+
 interface ReaderOriginHomeCover {
   coverId: string;
+  surface: ReaderOriginSurface;
+  returnUrl: string;
   chained: boolean;
   savedAt: number;
 }
 
 let readerOriginHomeCover: ReaderOriginHomeCover | null = null;
 
-export function setReaderOriginHomeCoverId(coverId: string): void {
+export function setReaderOriginHomeCoverId(
+  coverId: string,
+  options?: { surface?: ReaderOriginSurface; returnUrl?: string }
+): void {
   if (!coverId) return;
-  readerOriginHomeCover = { coverId, chained: false, savedAt: Date.now() };
+  const surface: ReaderOriginSurface = options?.surface ?? 'home';
+  const returnUrl =
+    options?.returnUrl ||
+    (surface === 'library' ? getLastLibraryUrl() : getLastHomeUrl());
+  readerOriginHomeCover = {
+    coverId,
+    surface,
+    returnUrl,
+    chained: false,
+    savedAt: Date.now(),
+  };
 }
 
 export function markReaderChainedRelated(): void {

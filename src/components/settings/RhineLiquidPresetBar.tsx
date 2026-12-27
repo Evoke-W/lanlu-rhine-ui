@@ -187,6 +187,9 @@ interface RhineLiquidPresetBarProps {
   value: number;
   isZh: boolean;
   onSelect: (value: number) => void;
+  className?: string;
+  buttonClassName?: string;
+  testId?: string;
 }
 
 export function RhineLiquidPresetBar({
@@ -194,13 +197,16 @@ export function RhineLiquidPresetBar({
   value,
   isZh,
   onSelect,
+  className,
+  buttonClassName,
+  testId = 'rhine-liquid-preset-bar',
 }: RhineLiquidPresetBarProps) {
   return (
     <RhineLiquidSegmentedControl
-      testId="rhine-liquid-preset-bar"
-      className="flex-wrap gap-1"
-      buttonClassName="px-2.5 py-1 text-[11px] font-medium"
-      layoutKey={isZh ? 'zh' : 'en'}
+      testId={testId}
+      className={cn('flex-wrap gap-1', className)}
+      buttonClassName={cn('px-2.5 py-1 text-[11px] font-medium', buttonClassName)}
+      layoutKey={`${isZh ? 'zh' : 'en'}-${options.length}`}
       value={String(value)}
       onSelect={(next) => onSelect(Number(next))}
       items={options.map((preset) => ({

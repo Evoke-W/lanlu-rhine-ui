@@ -18,16 +18,15 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useServerInfo } from '@/contexts/ServerInfoContext';
 import { Logo } from '@/components/brand/Logo';
-import {
-  dispatchRhineDirectionalNavigation,
-  dispatchRhineVaultBootNavigation,
-} from '@/components/navigation/RhineRouteTransition';
+import { dispatchRhineVaultBootNavigation } from '@/components/navigation/RhineRouteTransition';
 import { appEvents, AppEvents } from '@/lib/utils/events';
 import { buildReaderPath } from '@/lib/utils/reader';
+import { type SourcePluginSummary } from '@/lib/services/source-plugin-service';
 import {
-  SourcePluginService,
-  type SourcePluginSummary,
-} from '@/lib/services/source-plugin-service';
+  getCachedSidebarSourcePlugins,
+  loadSidebarSourcePlugins,
+  prefetchSidebarNavData,
+} from '@/lib/utils/sidebar-nav-cache';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -62,15 +61,19 @@ export function Header() {
     !isSourcePage &&
     !isArchiveDetailPage;
 
-  const [sourcePlugins, setSourcePlugins] = useState<SourcePluginSummary[]>([]);
-  const [sourcePluginsLoading, setSourcePluginsLoading] = useState(true);
+  const [sourcePlugins, setSourcePlugins] = useState<SourcePluginSummary[]>(
+    () => getCachedSidebarSourcePlugins() ?? []
+  );
+  const [sourcePluginsLoading, setSourcePluginsLoading] = useState(
+    () => getCachedSidebarSourcePlugins() === null
+  );
 
   useEffect(() => {
     let cancelled = false;
-    SourcePluginService.listSourcePlugins()
+    loadSidebarSourcePlugins()
       .then((data) => {
         if (cancelled) return;
-        setSourcePlugins(data.filter((p) => p.enabled));
+        setSourcePlugins(data);
       })
       .catch(() => {
         if (!cancelled) setSourcePlugins([]);
@@ -82,6 +85,13 @@ export function Header() {
       cancelled = true;
     };
   }, []);
+
+  // Pre-warm mobile drawer categories & smart filters while on Home so opening the drawer never flashes skeletons
+  useEffect(() => {
+    if (pathname === '/') {
+      prefetchSidebarNavData();
+    }
+  }, [pathname]);
 
   const enabledSourcePlugins = useMemo(
     () => sourcePlugins.filter((p) => p.enabled),
@@ -126,9 +136,6 @@ export function Header() {
 
   const handleBack = () => {
     if (!mounted) return;
-    if (isSourceActive && dispatchRhineDirectionalNavigation('/', 'backward')) {
-      return;
-    }
     appBack('/');
   };
 
@@ -188,8 +195,8 @@ export function Header() {
         <span aria-hidden="true" className="rhine-header-telemetry-pulse absolute inset-y-0 left-0 w-36" />
       </div>
       {/* Slightly shorter top bar on mobile to match typical 48-56px app headers. */}
-      <div className="mx-auto px-2 py-1.5 sm:px-4 sm:py-2.5 overflow-x-clip">
-        <div className="relative flex min-h-[34px] items-center justify-between gap-1 sm:min-h-[38px] sm:gap-2">
+      <div className="mx-auto px-2 py-1.5 sm:px-4 sm:py-2.5 overflow-x-clip transition-[padding] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]">
+        <div className="relative flex min-h-[34px] items-center justify-between gap-1 sm:min-h-[38px] sm:gap-2 transition-[min-height,gap] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]">
           {/* Logo和标题（移动端点击搜索时以 Endfield 机械位移动画向左推开，关闭时反向回归） */}
           <div
             className={`
@@ -235,23 +242,24 @@ export function Header() {
                 if (isSettingsPage && dispatchRhineVaultBootNavigation('/', 'to-home')) {
                   return;
                 }
-                if (isSourceActive && dispatchRhineDirectionalNavigation('/', 'backward')) {
-                  return;
-                }
                 router.push('/');
               }}
-              className="flex items-center gap-2 text-left transition-opacity hover:opacity-85 sm:gap-2.5"
+              className="flex items-center gap-0 text-left transition-opacity hover:opacity-85"
               title={t('navigation.home')}
               aria-label={t('navigation.home')}
             >
-              <Logo width={28} height={28} className="shrink-0 sm:h-8 sm:w-8" />
-              <div className="hidden sm:flex flex-col">
-                <span className="text-sm font-bold tracking-[0.06em] uppercase leading-tight lg:text-base">
-                  {serverName}
-                </span>
-                <span className="rhine-mono-tag mt-0.5 text-[9px] leading-none text-muted-foreground">
-                  RHINE · ANALYSIS OS
-                </span>
+              <Logo width={28} height={28} className="shrink-0 transition-[width,height] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] sm:h-8 sm:w-8" />
+              <div className="rhine-pill-label-collapse">
+                <div className="rhine-pill-label-inner">
+                  <div className="flex flex-col pl-2.5">
+                    <span className="text-sm font-bold tracking-[0.06em] uppercase leading-tight lg:text-base">
+                      {serverName}
+                    </span>
+                    <span className="rhine-mono-tag mt-0.5 text-[9px] leading-none text-muted-foreground">
+                      RHINE · ANALYSIS OS
+                    </span>
+                  </div>
+                </div>
               </div>
             </button>
           </div>
@@ -371,14 +379,18 @@ export function Header() {
                     disabled={randomLoading}
                     title={item.name}
                     aria-label={item.name}
-                    className={`flex h-9 items-center gap-1.5 rhine-radius-control border border-transparent px-2.5 text-xs font-semibold tracking-[0.06em] uppercase transition-colors ${
+                    className={`flex h-9 items-center gap-0 rhine-radius-control border border-transparent px-2.5 text-xs font-semibold tracking-[0.06em] uppercase transition-[padding,color,background-color,border-color] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
                       randomLoading
                         ? 'text-muted-foreground'
                         : 'text-muted-foreground hover:border-border hover:bg-accent/80 hover:text-foreground'
                     }`}
                   >
-                    <Icon className={`h-4 w-4 ${randomLoading ? 'animate-spin' : ''}`} />
-                    <span className="hidden xl:inline">{item.name}</span>
+                    <Icon className={`h-4 w-4 shrink-0 ${randomLoading ? 'animate-spin' : ''}`} />
+                    <span className="rhine-pill-label-collapse-xl">
+                      <span className="rhine-pill-label-inner">
+                        <span className="inline-block pl-1.5">{item.name}</span>
+                      </span>
+                    </span>
                   </Button>
                 );
               })}
@@ -391,25 +403,24 @@ export function Header() {
                     size="sm"
                     title={t('navigation.source')}
                     aria-label={t('navigation.source')}
-                    className={`flex h-9 items-center gap-1.5 rhine-radius-control border px-2.5 text-xs font-semibold tracking-[0.06em] uppercase transition-colors ${
+                    className={`flex h-9 items-center gap-0 rhine-radius-control border px-2.5 text-xs font-semibold tracking-[0.06em] uppercase transition-[padding,color,background-color,border-color] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
                       isSourceActive
                         ? 'border-b-2 border-primary border-b-rhine-accent bg-primary text-primary-foreground'
                         : 'border-transparent text-muted-foreground hover:border-border hover:bg-accent/80 hover:text-foreground'
                     }`}
                   >
-                    <Globe className="h-4 w-4" />
-                    <span className="hidden xl:inline">{t('navigation.source')}</span>
+                    <Globe className="h-4 w-4 shrink-0" />
+                    <span className="rhine-pill-label-collapse-xl">
+                      <span className="rhine-pill-label-inner">
+                        <span className="inline-block pl-1.5">{t('navigation.source')}</span>
+                      </span>
+                    </span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="min-w-[180px]">
                   <DropdownMenuItem asChild>
                     <Link
                       href="/source"
-                      onClick={(event) => {
-                        if (!isSourceActive && dispatchRhineDirectionalNavigation('/source', 'forward')) {
-                          event.preventDefault();
-                        }
-                      }}
                       className="flex items-center gap-2 cursor-pointer"
                     >
                       <Search className="h-4 w-4" />
@@ -434,11 +445,6 @@ export function Header() {
                         <DropdownMenuItem key={plugin.namespace} asChild>
                           <Link
                             href={pluginHref}
-                            onClick={(event) => {
-                              if (!isSourceActive && dispatchRhineDirectionalNavigation(pluginHref, 'forward')) {
-                                event.preventDefault();
-                              }
-                            }}
                             className="flex items-center gap-2 cursor-pointer"
                           >
                             <Globe className="h-4 w-4" />

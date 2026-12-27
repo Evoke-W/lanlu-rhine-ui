@@ -139,10 +139,10 @@ export function ArchiveMobileActions({
                   try {
                     const sourceId = `source:${sourceNamespace}:${remoteId}`;
                     await ArchiveService.downloadArchive(sourceId);
-                    success('下载任务已创建');
+                    success(t('source.downloadTaskCreated'));
                     router.push('/settings/tasks');
                   } catch {
-                    showError('创建下载任务失败');
+                    showError(t('source.downloadTaskCreateFailed'));
                   }
                   setOpen(false);
                   return;

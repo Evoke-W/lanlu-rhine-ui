@@ -28,6 +28,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { getAuthBearerHeaders, syncSessionCookieFromStorage } from '@/lib/auth/session-token';
 import { useToast } from '@/hooks/use-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   SourcePluginService,
   type SourcePluginSummary,
@@ -38,7 +39,6 @@ import {
 import { SourceSelectFilter } from '@/components/source/SourceSelectFilter';
 import { CategoryService, type Category } from '@/lib/services/category-service';
 import { TaskPoolService } from '@/lib/services/taskpool-service';
-import { dispatchRhineDirectionalNavigation } from '@/components/navigation/RhineRouteTransition';
 
 function SourceMediaCard({
   item,
@@ -57,6 +57,7 @@ function SourceMediaCard({
   selected?: boolean;
   index?: number;
 }) {
+	  const { t } = useLanguage();
 	  const itemKey = `${item.source_namespace}:${item.remote_id}`;
 	  const cardRef = useRef<HTMLDivElement | null>(null);
 	  const fetchRef = useRef(false);
@@ -174,18 +175,18 @@ function SourceMediaCard({
       badge={item.kind === 'tankoubon' ? (
         <Badge className="bg-primary">
           <BookOpen className="w-3 h-3 mr-1" />
-          合集
+          {t('source.collection')}
         </Badge>
       ) : undefined}
       extraBadge={item.kind === 'tankoubon' && item.children?.length ? (
         <Badge className="bg-black/70 text-white">
-          {item.children.length} 档案
+          {t('source.archivesCount').replace('{count}', String(item.children.length))}
         </Badge>
       ) : undefined}
-      detailsLabel="详情"
+      detailsLabel={t('common.details')}
       pagesLabel={item.kind === 'tankoubon'
-        ? `${item.children?.length || 0} 档案`
-        : `${item.page_count || 0} 页`}
+        ? t('source.archivesCount').replace('{count}', String(item.children?.length || 0))
+        : t('source.pagesCount').replace('{count}', String(item.page_count || 0))}
       detailPath={detailPath}
       readerPath={readerPath}
       onDownload={onDownload ? () => onDownload(item) : undefined}
@@ -236,6 +237,7 @@ function SourceHomeGrid({
   selectedIds?: Set<string>;
   hasSearched: boolean;
 }) {
+  const { t } = useLanguage();
   if (loading) {
     return <SkeletonGrid />;
   }
@@ -244,7 +246,7 @@ function SourceHomeGrid({
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center text-muted-foreground">
         <Globe className="h-12 w-12 mb-4 opacity-40" />
-        <p className="text-sm">{hasSearched ? '没有找到结果' : '请选择在线源插件并搜索'}</p>
+        <p className="text-sm">{hasSearched ? t('source.noResults') : t('source.selectPluginHint')}</p>
       </div>
     );
   }
@@ -298,13 +300,16 @@ function readInitialSourceUrlState(): {
 }
 
 export default function SourcePage() {
+  const { t } = useLanguage();
   const { success: toastSuccess, error: toastError } = useToast();
   const toastSuccessRef = useRef(toastSuccess);
   const toastErrorRef = useRef(toastError);
+  const tRef = useRef(t);
 
   useEffect(() => {
     toastSuccessRef.current = toastSuccess;
     toastErrorRef.current = toastError;
+    tRef.current = t;
   });
 
   const router = useRouter();
@@ -399,16 +404,23 @@ export default function SourcePage() {
               : archiveId
                 ? `/archive?id=${encodeURIComponent(archiveId)}`
                 : undefined;
-            toastSuccessRef.current(`"${dl.title}" 下载完成`, {
-              action: openPath
-                ? {
-                    label: '打开',
-                    onClick: () => router.push(openPath),
-                  }
-                : undefined,
-            });
+            toastSuccessRef.current(
+              tRef.current('source.downloadCompleted').replace('{title}', dl.title),
+              {
+                action: openPath
+                  ? {
+                      label: tRef.current('common.open'),
+                      onClick: () => router.push(openPath),
+                    }
+                  : undefined,
+              }
+            );
           } else if (task.status === 'failed') {
-            toastErrorRef.current(`"${dl.title}" 下载失败：${task.message || '未知错误'}`);
+            toastErrorRef.current(
+              tRef.current('source.downloadFailed')
+                .replace('{title}', dl.title)
+                .replace('{reason}', task.message || tRef.current('source.unknownError'))
+            );
           }
         },
         onError: () => {
@@ -434,7 +446,7 @@ export default function SourcePage() {
           setSelectedPlugin(enabled[0].namespace);
         }
       })
-      .catch(() => toastErrorRef.current('加载在线源插件列表失败'))
+      .catch(() => toastErrorRef.current(tRef.current('source.loadPluginsFailed')))
       .finally(() => setLoadingPlugins(false));
   }, [initialUrlState.plugin]);
 
@@ -561,7 +573,7 @@ export default function SourcePage() {
       const cats = await CategoryService.getAllCategories();
       const enabledCats = cats.filter((c) => c.enabled !== false);
       if (enabledCats.length === 0) {
-        toastErrorRef.current('没有可用的分类，请先在设置中启用一个分类');
+        toastErrorRef.current(tRef.current('source.noEnabledCategories'));
         setQuickDownloadId('');
         return;
       }
@@ -598,9 +610,15 @@ export default function SourcePage() {
 
     const total = selectedItems.length;
     if (failed.length === 0) {
-      toastSuccessRef.current(`已创建 ${total} 个下载任务`);
+      toastSuccessRef.current(
+        tRef.current('source.batchTasksCreated').replace('{count}', String(total))
+      );
     } else {
-      toastSuccessRef.current(`已创建 ${total - failed.length} 个任务，${failed.length} 个失败`);
+      toastSuccessRef.current(
+        tRef.current('source.batchTasksPartial')
+          .replace('{success}', String(total - failed.length))
+          .replace('{failed}', String(failed.length))
+      );
     }
     setQuickDownloadId('');
     exitSelectionMode();
@@ -619,7 +637,7 @@ export default function SourcePage() {
         setSelectedCategory(String(enabledCats[0].id));
       }
     } catch {
-      toastErrorRef.current('加载分类列表失败');
+      toastErrorRef.current(tRef.current('source.loadCategoriesFailed'));
     }
   };
 
@@ -640,7 +658,7 @@ export default function SourcePage() {
       downloadItem.kind
     );
     if (result.success && result.task_id) {
-      toastSuccessRef.current('下载任务已创建');
+      toastSuccessRef.current(tRef.current('source.downloadTaskCreated'));
       setActiveDownloads((prev) => [
         ...prev,
         {
@@ -651,7 +669,7 @@ export default function SourcePage() {
       ]);
       setDownloadOpen(false);
     } else {
-      toastErrorRef.current(result.error || '创建下载任务失败');
+      toastErrorRef.current(result.error || tRef.current('source.downloadTaskCreateFailed'));
     }
     setDownloading(false);
   };
@@ -665,9 +683,7 @@ export default function SourcePage() {
             variant="outline"
             size="sm"
             onClick={() => {
-              if (!dispatchRhineDirectionalNavigation('/', 'backward')) {
-                router.push('/');
-              }
+              router.push('/');
             }}
             className="mt-0.5 h-8 shrink-0 gap-1.5 rounded-xs border-border/80 px-2.5 font-mono text-[11px] font-semibold tracking-[0.08em] uppercase"
           >
@@ -675,25 +691,25 @@ export default function SourcePage() {
             <span>[INDEX]</span>
           </Button>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">在线源</h1>
-            <p className="text-sm text-muted-foreground mt-1">浏览在线归档源并一键下载到服务器</p>
+            <h1 className="text-2xl font-bold tracking-tight">{t('source.title')}</h1>
+            <p className="text-sm text-muted-foreground mt-1">{t('source.description')}</p>
           </div>
         </div>
         {hasSearched && (
           <div className="flex items-center gap-2">
             {!selectionMode ? (
               <Button variant="outline" size="sm" onClick={enterSelectionMode} disabled={loadingItems || items.length === 0}>
-                多选
+                {t('source.multiSelect')}
               </Button>
             ) : (
               <Button variant="ghost" size="sm" onClick={exitSelectionMode}>
                 <X className="h-4 w-4 mr-1" />
-                取消
+                {t('common.cancel')}
               </Button>
             )}
             <Button variant="outline" size="sm" onClick={() => loadHome(currentPage)} disabled={loadingItems}>
               <RefreshCw className={`h-4 w-4 mr-2 ${loadingItems ? 'animate-spin' : ''}`} />
-              刷新
+              {t('common.refresh')}
             </Button>
           </div>
         )}
@@ -703,7 +719,7 @@ export default function SourcePage() {
         <div className="flex flex-col sm:flex-row gap-3">
           <Select value={selectedPlugin} onValueChange={setSelectedPlugin} disabled={loadingPlugins}>
             <SelectTrigger className="w-full sm:w-[240px]">
-              <SelectValue placeholder={loadingPlugins ? '加载中...' : '选择在线源'} />
+              <SelectValue placeholder={loadingPlugins ? t('common.loading') : t('source.selectPlugin')} />
             </SelectTrigger>
             <SelectContent>
               {plugins.map((p) => (
@@ -716,7 +732,7 @@ export default function SourcePage() {
 
           <div className="flex-1 flex gap-2">
             <Input
-              placeholder="搜索在线归档..."
+              placeholder={t('source.searchPlaceholder')}
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -735,7 +751,7 @@ export default function SourcePage() {
               handleSearch(1);
             }} disabled={loadingItems || !selectedPlugin}>
               <Search className="h-4 w-4 mr-2" />
-              搜索
+              {t('common.search')}
             </Button>
           </div>
         </div>
@@ -765,7 +781,7 @@ export default function SourcePage() {
                       size="sm"
                       onClick={() => applyFilter({ ...filterValues, [filter.key]: '' })}
                     >
-                      全部
+                      {t('source.all')}
                     </Button>
                     {filter.options?.map((opt) => (
                       <Button
@@ -863,7 +879,7 @@ export default function SourcePage() {
                     <span className="text-xs text-muted-foreground">{filter.label}</span>
                     <Input
                       type="number"
-                      placeholder="最小"
+                      placeholder={t('source.rangeMin')}
                       value={minVal}
                       onChange={(e) => {
                         const next = { ...filterValues, [filter.key]: `${e.target.value},${maxVal}` };
@@ -881,7 +897,7 @@ export default function SourcePage() {
                     <span className="text-muted-foreground">-</span>
                     <Input
                       type="number"
-                      placeholder="最大"
+                      placeholder={t('source.rangeMax')}
                       value={maxVal}
                       onChange={(e) => {
                         const next = { ...filterValues, [filter.key]: `${minVal},${e.target.value}` };
@@ -925,10 +941,10 @@ export default function SourcePage() {
             onClick={handlePrevPage}
           >
             <ChevronLeft className="h-4 w-4 mr-1" />
-            上一页
+            {t('common.previous')}
           </Button>
           <span className="text-sm text-muted-foreground min-w-[3rem] text-center">
-            第 {currentPage} 页
+            {t('source.pageIndicator').replace('{page}', String(currentPage))}
           </span>
           <Button
             variant="outline"
@@ -936,7 +952,7 @@ export default function SourcePage() {
             disabled={!hasNextPage || loadingItems}
             onClick={handleNextPage}
           >
-            下一页
+            {t('common.next')}
             <ChevronRight className="h-4 w-4 ml-1" />
           </Button>
         </div>
@@ -945,18 +961,22 @@ export default function SourcePage() {
       <Dialog open={downloadOpen} onOpenChange={setDownloadOpen}>
         <DialogContent className="max-w-md p-0 gap-0">
           <DialogHeader className="p-6 pb-0">
-            <DialogTitle>选择目标分类</DialogTitle>
+            <DialogTitle>{t('source.selectTargetCategoryTitle')}</DialogTitle>
             <DialogDescription>
-              将 <span className="font-medium text-foreground">{downloadItem?.title || '归档'}</span> 下载到本地
+              {t('source.downloadToLocalPrefix')}{' '}
+              <span className="font-medium text-foreground">
+                {downloadItem?.title || t('source.archiveFallback')}
+              </span>{' '}
+              {t('source.downloadToLocalSuffix')}
             </DialogDescription>
           </DialogHeader>
 
           <div className="p-6 space-y-6">
             <div className="space-y-2">
-              <label className="text-sm font-medium">目标分类</label>
+              <label className="text-sm font-medium">{t('source.targetCategory')}</label>
               <Select value={selectedCategory} onValueChange={setSelectedCategory}>
                 <SelectTrigger>
-                  <SelectValue placeholder="选择分类..." />
+                  <SelectValue placeholder={t('source.selectCategoryPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
                   {categories
@@ -972,7 +992,7 @@ export default function SourcePage() {
 
             <div className="flex items-center justify-end gap-3">
               <Button variant="ghost" size="sm" onClick={() => setDownloadOpen(false)} disabled={downloading}>
-                取消
+                {t('common.cancel')}
               </Button>
               <Button
                 size="sm"
@@ -980,7 +1000,7 @@ export default function SourcePage() {
                 disabled={downloading || !selectedCategory}
               >
                 {downloading ? <Spinner className="h-4 w-4 mr-2" /> : <Download className="h-4 w-4 mr-2" />}
-                确认下载
+                {t('source.confirmDownload')}
               </Button>
             </div>
           </div>
@@ -992,7 +1012,7 @@ export default function SourcePage() {
         <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2">
           <div className="flex items-center gap-3 rounded-full border bg-background/95 px-5 py-2.5 shadow-lg backdrop-blur-sm">
             <span className="text-sm font-medium min-w-[4rem] text-center">
-              已选 {selectedIds.size}
+              {t('source.selectedCount').replace('{count}', String(selectedIds.size))}
             </span>
             <div className="h-5 w-px bg-border" />
             <Button
@@ -1001,7 +1021,7 @@ export default function SourcePage() {
               className="h-8 px-3 text-xs"
               onClick={handleSelectAll}
             >
-              全选
+              {t('common.selectAll')}
             </Button>
             <Button
               variant="secondary"
@@ -1015,12 +1035,12 @@ export default function SourcePage() {
               ) : (
                 <Download className="h-3.5 w-3.5 mr-1.5" />
               )}
-              下载
+              {t('common.download')}
             </Button>
             <div className="h-5 w-px bg-border" />
             <Button variant="ghost" size="sm" className="h-8 px-3 text-xs" onClick={exitSelectionMode}>
               <X className="h-3.5 w-3.5 mr-1" />
-              取消
+              {t('common.cancel')}
             </Button>
           </div>
         </div>

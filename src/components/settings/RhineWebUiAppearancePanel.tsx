@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Sparkles,
   RotateCcw,
@@ -146,6 +146,37 @@ export function RhineWebUiAppearancePanel() {
   } = useRhineAppearance();
   const [pageSizeDraft, setPageSizeDraft] = useState<string | null>(null);
   const displayedPageSize = pageSizeDraft ?? String(categoryRowsPageSize);
+  const pageSizePresetContainerRef = useRef<HTMLDivElement | null>(null);
+  const pageSizePresetProbeRef = useRef<HTMLDivElement | null>(null);
+  const [hidePageSize100Preset, setHidePageSize100Preset] = useState(false);
+
+  useEffect(() => {
+    const container = pageSizePresetContainerRef.current;
+    const probe = pageSizePresetProbeRef.current;
+    if (!container || !probe) return;
+
+    const syncPresetFit = () => {
+      const available = container.clientWidth;
+      const required = Math.ceil(probe.scrollWidth);
+      if (available <= 0 || required <= 0) return;
+      setHidePageSize100Preset(required > available);
+    };
+
+    syncPresetFit();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(syncPresetFit);
+    ro.observe(container);
+    ro.observe(probe);
+    return () => ro.disconnect();
+  }, [language]);
+
+  const visibleCategoryRowsPageSizePresets = useMemo(
+    () =>
+      hidePageSize100Preset
+        ? CATEGORY_ROWS_PAGE_SIZE_PRESETS.filter((preset) => preset.value !== 100)
+        : CATEGORY_ROWS_PAGE_SIZE_PRESETS,
+    [hidePageSize100Preset]
+  );
 
   const commitCategoryRowsPageSizeDraft = () => {
     if (pageSizeDraft === null) return;
@@ -239,9 +270,9 @@ export function RhineWebUiAppearancePanel() {
       {/* Sticky Neutral-Frame Live DOM Optical Glass Preview */}
       <div
         data-testid="webui-glass-sticky-preview"
-        className="sticky top-0 z-20 -mx-1 px-1 py-1.5"
+        className="sticky top-0 z-20 -mx-1 px-1 py-0.5"
       >
-        <div className="rhine-radius-card relative overflow-hidden border border-foreground/20 bg-card/95 p-2.5 shadow-md space-y-2">
+        <div className="rhine-radius-card relative overflow-hidden border border-foreground/20 bg-card/95 p-1.5 shadow-md space-y-1">
           <RhineLiveGlassPreview
             panelBlurPx={glassMetrics.panelBlurPx}
             overlayBlurPx={glassMetrics.overlayBlurPx}
@@ -250,28 +281,36 @@ export function RhineWebUiAppearancePanel() {
             isZh={isZh}
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[10px] text-muted-foreground tabular-nums">
-              <span>
-                {isZh ? `主磨砂 ${glassMetrics.panelBlurPx}px` : `Panel ${glassMetrics.panelBlurPx}px`}
+          <div className="flex items-center justify-between gap-2 px-0.5 min-h-[20px]">
+            <div className="min-w-0 flex-1 overflow-hidden whitespace-nowrap font-mono text-[9.5px] sm:text-[10px] text-muted-foreground tabular-nums truncate">
+              <span className="sm:hidden">
+                {isZh
+                  ? `磨砂 ${glassMetrics.panelBlurPx}/${glassMetrics.overlayBlurPx}px · 色散 ${glassMetrics.dispersionPx}px · 圆角 ${cornerLevel}%`
+                  : `Blur ${glassMetrics.panelBlurPx}/${glassMetrics.overlayBlurPx} · Disp ${glassMetrics.dispersionPx} · R ${cornerLevel}%`}
               </span>
-              <span>
-                {isZh ? `浮层磨砂 ${glassMetrics.overlayBlurPx}px` : `Overlay ${glassMetrics.overlayBlurPx}px`}
-              </span>
-              <span>
-                {isZh ? `色散 ${glassMetrics.dispersionPx}px` : `Disp ${glassMetrics.dispersionPx}px`}
-              </span>
-              <span>
-                {isZh ? `高光 ${specularLevel}%` : `Rim ${specularLevel}%`}
-              </span>
-              <span>
-                {isZh ? `圆角 ${cornerLevel}%` : `R ${cornerLevel}%`}
+              <span className="hidden sm:inline-flex items-center gap-x-3">
+                <span>
+                  {isZh ? `主磨砂 ${glassMetrics.panelBlurPx}px` : `Panel ${glassMetrics.panelBlurPx}px`}
+                </span>
+                <span>
+                  {isZh ? `浮层磨砂 ${glassMetrics.overlayBlurPx}px` : `Overlay ${glassMetrics.overlayBlurPx}px`}
+                </span>
+                <span>
+                  {isZh ? `色散 ${glassMetrics.dispersionPx}px` : `Disp ${glassMetrics.dispersionPx}px`}
+                </span>
+                <span>
+                  {isZh ? `高光 ${specularLevel}%` : `Rim ${specularLevel}%`}
+                </span>
+                <span>
+                  {isZh ? `圆角 ${cornerLevel}%` : `R ${cornerLevel}%`}
+                </span>
               </span>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[10.5px] font-semibold text-muted-foreground">
-                {isZh ? '液态圆钮开关' : 'Liquid Toggle'}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-[10px] font-semibold text-muted-foreground whitespace-nowrap">
+                <span className="sm:hidden">{isZh ? '圆钮' : 'Toggle'}</span>
+                <span className="hidden sm:inline">{isZh ? '液态圆钮开关' : 'Liquid Toggle'}</span>
               </span>
               <Switch
                 checked={previewToggleOn}
@@ -280,7 +319,7 @@ export function RhineWebUiAppearancePanel() {
                   setPreviewToggleOn(v);
                 }}
                 aria-label="Preview Liquid Glass Toggle"
-                className="scale-90 origin-right shrink-0"
+                className="scale-75 origin-right shrink-0"
               />
             </div>
           </div>
@@ -809,12 +848,40 @@ export function RhineWebUiAppearancePanel() {
           onChange={setCategoryRowsPageSize}
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <div
+          ref={pageSizePresetContainerRef}
+          data-testid="category-rows-page-size-preset-row"
+          className="relative flex w-full flex-wrap items-center justify-between gap-2 pt-0.5"
+        >
+          {/* Hidden clipped single-row width probe for all 5 presets so narrow screens hide 100 without overflow or oscillation */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden"
+          >
+            <div
+              ref={pageSizePresetProbeRef}
+              data-testid="category-rows-page-size-preset-probe"
+              className="inline-flex flex-nowrap items-center gap-1 border border-transparent p-1"
+            >
+              {CATEGORY_ROWS_PAGE_SIZE_PRESETS.map((preset) => (
+                <span
+                  key={preset.value}
+                  className="inline-flex items-center justify-center px-2 sm:px-2.5 py-1 text-[11px] font-medium whitespace-nowrap"
+                >
+                  {isZh ? preset.zh : preset.en}
+                </span>
+              ))}
+            </div>
+          </div>
+
           <RhineLiquidPresetBar
-            options={CATEGORY_ROWS_PAGE_SIZE_PRESETS}
+            testId="category-rows-page-size-preset-bar"
+            options={visibleCategoryRowsPageSizePresets}
             value={categoryRowsPageSize}
             isZh={isZh}
             onSelect={setCategoryRowsPageSize}
+            className="flex-nowrap gap-1 max-w-full"
+            buttonClassName="px-2 sm:px-2.5 py-1 text-[11px] font-medium whitespace-nowrap"
           />
           <span className="rhine-field text-[10px] text-muted-foreground tabular-nums">
             PAGINATED FOLDER · {categoryRowsPageSize} ITEMS

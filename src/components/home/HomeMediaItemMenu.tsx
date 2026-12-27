@@ -191,8 +191,16 @@ export function HomeMediaItemMenu({
   }, [thumbnailAssetId]);
 
   const navigateToReader = useCallback(() => {
-    if (typeof window !== 'undefined' && window.location.pathname === '/') {
-      setReaderOriginHomeCoverId(id);
+    if (typeof window !== 'undefined') {
+      const currentPath = window.location.pathname || '/';
+      if (currentPath === '/') {
+        setReaderOriginHomeCoverId(id);
+      } else if (currentPath.startsWith('/library')) {
+        setReaderOriginHomeCoverId(id, {
+          surface: 'library',
+          returnUrl: `${currentPath}${window.location.search || ''}`,
+        });
+      }
     }
     const { resolvedSrc, naturalAspect, rect } = resolveCoverMetrics();
     if (rect && resolvedSrc && rect.width >= 8 && rect.height >= 8) {
@@ -210,8 +218,16 @@ export function HomeMediaItemMenu({
   }, [id, readerPath, readerTargetId, resolveCoverMetrics, router]);
 
   const navigateToDetails = useCallback(() => {
-    if (typeof window !== 'undefined' && window.location.pathname === '/') {
-      setReaderOriginHomeCoverId(id);
+    if (typeof window !== 'undefined') {
+      const currentPath = window.location.pathname || '/';
+      if (currentPath === '/') {
+        setReaderOriginHomeCoverId(id);
+      } else if (currentPath.startsWith('/library')) {
+        setReaderOriginHomeCoverId(id, {
+          surface: 'library',
+          returnUrl: `${currentPath}${window.location.search || ''}`,
+        });
+      }
     }
     if (type === 'archive') {
       const { resolvedSrc, naturalAspect, rect } = resolveCoverMetrics();

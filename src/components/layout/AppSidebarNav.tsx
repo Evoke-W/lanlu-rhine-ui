@@ -28,20 +28,24 @@ import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SettingsNav } from '@/components/settings/SettingsNav';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { CategoryService, type Category } from '@/lib/services/category-service';
+import { type Category } from '@/lib/services/category-service';
 import {
   getSmartFilterName,
   resolveSmartFilterDate,
   type SmartFilter,
-  SmartFilterService,
 } from '@/lib/services/smart-filter-service';
+import { type SourcePluginSummary } from '@/lib/services/source-plugin-service';
 import {
-  SourcePluginService,
-  type SourcePluginSummary,
-} from '@/lib/services/source-plugin-service';
+  getCachedSidebarCategories,
+  getCachedSidebarSmartFilters,
+  getCachedSidebarSourcePlugins,
+  loadSidebarCategories,
+  loadSidebarSmartFilters,
+  loadSidebarSourcePlugins,
+  setCachedSidebarCategories,
+} from '@/lib/utils/sidebar-nav-cache';
 import { buildCategoryHref, getSmartFilterSidebarState, isCategoryActive } from '@/lib/sidebar-navigation';
 import { appEvents, AppEvents } from '@/lib/utils/events';
-import { dispatchRhineDirectionalNavigation } from '@/components/navigation/RhineRouteTransition';
 import { cn } from '@/lib/utils/utils';
 import { logger } from '@/lib/utils/logger';
 
@@ -191,15 +195,34 @@ function AppSidebarNavContent({
     return merged;
   }, [activeSmartFilterState, liveWindowSearch, searchParams]);
   const { t, language } = useLanguage();
-  const [smartFilters, setSmartFilters] = useState<SmartFilter[]>([]);
-  const [smartFiltersLoading, setSmartFiltersLoading] = useState(true);
-  const [internalCategories, setInternalCategories] = useState<Category[]>([]);
-  const [internalCategoriesLoading, setInternalCategoriesLoading] = useState(false);
-  const [sourcePlugins, setSourcePlugins] = useState<SourcePluginSummary[]>([]);
-  const [sourcePluginsLoading, setSourcePluginsLoading] = useState(true);
+  const [smartFilters, setSmartFilters] = useState<SmartFilter[]>(
+    () => getCachedSidebarSmartFilters() ?? []
+  );
+  const [smartFiltersLoading, setSmartFiltersLoading] = useState(
+    () => getCachedSidebarSmartFilters() === null
+  );
+  const [internalCategories, setInternalCategories] = useState<Category[]>(
+    () => getCachedSidebarCategories() ?? []
+  );
+  const [internalCategoriesLoading, setInternalCategoriesLoading] = useState(
+    () => fetchCategories && getCachedSidebarCategories() === null
+  );
+  const [sourcePlugins, setSourcePlugins] = useState<SourcePluginSummary[]>(
+    () => getCachedSidebarSourcePlugins() ?? []
+  );
+  const [sourcePluginsLoading, setSourcePluginsLoading] = useState(
+    () => getCachedSidebarSourcePlugins() === null
+  );
   const [sourcePluginsOpen, setSourcePluginsOpen] = useState(false);
   const [sourcePluginsExpanding, setSourcePluginsExpanding] = useState(false);
   const sourceExpandTimerRef = useRef<number | null>(null);
+
+  // Keep shared sidebar category cache warm whenever parent (e.g. HomePageClient) supplies categories
+  useEffect(() => {
+    if (!fetchCategories && externalCategories.length > 0) {
+      setCachedSidebarCategories(externalCategories);
+    }
+  }, [externalCategories, fetchCategories]);
 
   const handleSourcePluginsOpenChange = (nextOpen: boolean) => {
     setSourcePluginsOpen(nextOpen);
@@ -225,13 +248,14 @@ function AppSidebarNavContent({
 
   useEffect(() => {
     let cancelled = false;
+    const hasCached = getCachedSidebarSourcePlugins() !== null;
 
     const loadSourcePlugins = async () => {
       try {
-        setSourcePluginsLoading(true);
-        const plugins = await SourcePluginService.listSourcePlugins();
+        if (!hasCached) setSourcePluginsLoading(true);
+        const plugins = await loadSidebarSourcePlugins();
         if (cancelled) return;
-        setSourcePlugins(plugins.filter((p) => p.enabled));
+        setSourcePlugins(plugins);
       } catch (error) {
         if (!cancelled) logger.apiError('load source plugins', error);
       } finally {
@@ -257,17 +281,14 @@ function AppSidebarNavContent({
 
   useEffect(() => {
     let cancelled = false;
+    const hasCached = getCachedSidebarSmartFilters() !== null;
 
     const loadSmartFilters = async () => {
       try {
-        setSmartFiltersLoading(true);
-        const filters = await SmartFilterService.getPublicFilters();
+        if (!hasCached) setSmartFiltersLoading(true);
+        const filters = await loadSidebarSmartFilters();
         if (cancelled) return;
-        setSmartFilters(
-          filters
-            .filter((filter) => filter.enabled !== false)
-            .sort((left, right) => (left.sort_order_num ?? 0) - (right.sort_order_num ?? 0))
-        );
+        setSmartFilters(filters);
       } catch (error) {
         if (!cancelled) logger.apiError('load public smart filters', error);
       } finally {
@@ -287,11 +308,12 @@ function AppSidebarNavContent({
     if (!fetchCategories) return;
 
     let cancelled = false;
+    const hasCached = getCachedSidebarCategories() !== null;
 
     const loadCategories = async () => {
       try {
-        setInternalCategoriesLoading(true);
-        const cats = await CategoryService.getAllCategories();
+        if (!hasCached) setInternalCategoriesLoading(true);
+        const cats = await loadSidebarCategories();
         if (cancelled) return;
         setInternalCategories(cats);
       } catch (error) {
@@ -359,7 +381,6 @@ function AppSidebarNavContent({
                   <Link
                     href={buildCategoryHref('all', effectiveSearchParams)}
                     onClick={(event) => {
-                      const href = buildCategoryHref('all', effectiveSearchParams);
                       if (pathname === '/' && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
                         event.preventDefault();
                         if (!allActive) {
@@ -368,8 +389,6 @@ function AppSidebarNavContent({
                             direction: 0 < activeCategoryOrderIndex ? 'backward' : 'forward',
                           });
                         }
-                      } else if (pathname.startsWith('/source') && dispatchRhineDirectionalNavigation(href, 'backward')) {
-                        event.preventDefault();
                       }
                       onNavigate?.();
                     }}
@@ -418,7 +437,6 @@ function AppSidebarNavContent({
                       key={category.catid}
                       href={buildCategoryHref(category.catid, effectiveSearchParams)}
                       onClick={(event) => {
-                        const href = buildCategoryHref(category.catid, effectiveSearchParams);
                         if (pathname === '/' && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
                           event.preventDefault();
                           if (!catActive) {
@@ -428,8 +446,6 @@ function AppSidebarNavContent({
                               direction: targetIdx < activeCategoryOrderIndex ? 'backward' : 'forward',
                             });
                           }
-                        } else if (pathname.startsWith('/source') && dispatchRhineDirectionalNavigation(href, 'backward')) {
-                          event.preventDefault();
                         }
                         onNavigate?.();
                       }}
@@ -504,10 +520,7 @@ function AppSidebarNavContent({
                     <div className="space-y-1.5 border-l border-foreground/20 pl-3">
                       <Link
                         href="/source"
-                        onClick={(event) => {
-                          if (!pathname.startsWith('/source') && dispatchRhineDirectionalNavigation('/source', 'forward')) {
-                            event.preventDefault();
-                          }
+                        onClick={() => {
                           onNavigate?.();
                         }}
                         className={cn(
@@ -532,10 +545,7 @@ function AppSidebarNavContent({
                             <Link
                               key={plugin.namespace}
                               href={pluginHref}
-                              onClick={(event) => {
-                                if (!pathname.startsWith('/source') && dispatchRhineDirectionalNavigation(pluginHref, 'forward')) {
-                                  event.preventDefault();
-                                }
+                              onClick={() => {
                                 onNavigate?.();
                               }}
                               className={cn(itemClassName, inactiveItemClassName)}

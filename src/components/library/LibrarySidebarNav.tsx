@@ -7,18 +7,24 @@ import { TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils/utils';
 
 interface LibrarySidebarNavProps {
+  activeTab: 'favorites' | 'history';
   favoriteCount: number;
   historyCountLabel: string;
 }
 
-const triggerClassName = cn(
-  'rhine-glass-nav h-auto w-full justify-start border border-b-foreground/18 border-t-white/65 px-3 py-2.5 text-sm font-semibold shadow-none transition-[background-color,color,transform,border-radius] duration-[200ms] ease-[cubic-bezier(0.23,1,0.32,1)] dark:border-t-white/10',
-  'text-foreground/85 hover:translate-x-0.5 hover:text-foreground',
-  'data-[state=active]:translate-x-1 data-[state=active]:border-foreground/90 data-[state=active]:bg-foreground! data-[state=active]:text-background data-[state=active]:shadow-[0_5px_12px_-8px_var(--shadow)]'
-);
+const baseTriggerClassName =
+  'h-auto w-full justify-start border px-3 py-2.5 text-sm font-semibold shadow-none transition-[background-color,color,border-color,padding,box-shadow,border-radius] duration-[200ms] ease-[cubic-bezier(0.23,1,0.32,1)]';
 
-export function LibrarySidebarNav({ favoriteCount, historyCountLabel }: LibrarySidebarNavProps) {
+const inactiveTriggerClassName =
+  'rhine-glass-nav border-b-foreground/18 border-t-white/65 border-x-border/50 text-foreground/85 hover:text-foreground dark:border-t-white/10';
+
+const activeTriggerClassName =
+  'border-foreground/90 bg-foreground! text-background! shadow-[0_5px_12px_-8px_var(--shadow)]';
+
+export function LibrarySidebarNav({ activeTab, favoriteCount, historyCountLabel }: LibrarySidebarNavProps) {
   const { t } = useLanguage();
+  const isFavorites = activeTab === 'favorites';
+  const isHistory = activeTab === 'history';
 
   return (
     <div className="h-full overflow-y-auto bg-transparent">
@@ -28,26 +34,46 @@ export function LibrarySidebarNav({ favoriteCount, historyCountLabel }: LibraryS
             <span className="h-1.5 w-1.5 shrink-0 bg-rhine-accent" aria-hidden="true" />
             <span className="truncate">{t('library.title')}</span>
           </h2>
-          <TabsList className="flex h-auto w-full flex-col items-stretch gap-1.5 border-0 bg-transparent p-0">
-            <TabsTrigger value="favorites" data-rhine-library-nav="true" className={triggerClassName}>
+          <TabsList className="flex h-auto min-h-0 w-full flex-col items-stretch gap-1.5 border-0 bg-transparent p-0">
+            <TabsTrigger
+              value="favorites"
+              data-rhine-library-nav="true"
+              className={cn(baseTriggerClassName, isFavorites ? activeTriggerClassName : inactiveTriggerClassName)}
+            >
               <div className="flex w-full items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Heart className="h-4 w-4" />
+                  <Heart className="h-4 w-4 shrink-0" />
                   <span>{t('library.tabs.favorites')}</span>
                 </div>
-                <Badge variant="secondary" className="rhine-radius-chip shrink-0 font-mono tabular-nums">
+                <Badge
+                  variant="secondary"
+                  className={cn(
+                    'rhine-radius-chip shrink-0 font-mono tabular-nums',
+                    isFavorites && 'bg-background/18 text-background border-background/20'
+                  )}
+                >
                   {favoriteCount}
                 </Badge>
               </div>
             </TabsTrigger>
 
-            <TabsTrigger value="history" data-rhine-library-nav="true" className={triggerClassName}>
+            <TabsTrigger
+              value="history"
+              data-rhine-library-nav="true"
+              className={cn(baseTriggerClassName, isHistory ? activeTriggerClassName : inactiveTriggerClassName)}
+            >
               <div className="flex w-full items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <History className="h-4 w-4" />
+                  <History className="h-4 w-4 shrink-0" />
                   <span>{t('library.tabs.history')}</span>
                 </div>
-                <Badge variant="secondary" className="rhine-radius-chip shrink-0 font-mono tabular-nums">
+                <Badge
+                  variant="secondary"
+                  className={cn(
+                    'rhine-radius-chip shrink-0 font-mono tabular-nums',
+                    isHistory && 'bg-background/18 text-background border-background/20'
+                  )}
+                >
                   {historyCountLabel}
                 </Badge>
               </div>

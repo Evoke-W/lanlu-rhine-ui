@@ -596,7 +596,7 @@ export function ArchiveMetadataEditDialog({
 
       {rpcSelect ? (
         <Dialog open={!!rpcSelect.request} onOpenChange={() => {}}>
-          <DialogContent className="max-w-4xl h-[75vh] flex flex-col">
+          <DialogContent className="max-w-4xl h-[min(75dvh,100%)] flex flex-col">
             <DialogHeader>
               <DialogTitle>{rpcSelect.request?.title || '请选择元数据匹配项'}</DialogTitle>
             </DialogHeader>

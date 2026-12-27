@@ -21,7 +21,12 @@ import {
   type GridReflowSnapshot,
   type GridVisibleAnchor,
 } from '@/lib/motion/grid-resize-reflow';
-import { getLastHomeScrollTop } from '@/lib/utils/home-state-cache';
+import {
+  clearHomeMasonryPhase,
+  getHomeMasonryPhase,
+  getLastHomeScrollTop,
+  saveHomeMasonryPhase,
+} from '@/lib/utils/home-state-cache';
 import type { Archive } from '@/types/archive';
 import type { Tankoubon } from '@/types/tankoubon';
 
@@ -69,6 +74,31 @@ const DEFAULT_TEXT_HEIGHT = 88;
 const MIN_VALID_MEASURE_PX = 40;
 const TOP_NORMALIZE_THRESHOLD_PX = 48;
 const BOTTOM_FLUSH_THRESHOLD_PX = 72;
+
+function canMaintainBottomFlush(
+  hasMore: boolean,
+  totalHeight: number,
+  viewportHeight: number,
+  relativeScrollTop: number
+): boolean {
+  if (hasMore) return false;
+  if (viewportHeight <= 0) return false;
+  if (totalHeight <= viewportHeight + 200) return false;
+  return relativeScrollTop > Math.max(240, viewportHeight * 0.45);
+}
+
+function isAtBottomForFlush(
+  hasMore: boolean,
+  totalHeight: number,
+  viewportHeight: number,
+  relativeScrollTop: number
+): boolean {
+  if (!canMaintainBottomFlush(hasMore, totalHeight, viewportHeight, relativeScrollTop)) {
+    return false;
+  }
+  const distanceToBottom = totalHeight - (relativeScrollTop + viewportHeight);
+  return distanceToBottom <= BOTTOM_FLUSH_THRESHOLD_PX;
+}
 const CANONICAL_PLACEMENT_WIDTH = 240;
 const CANONICAL_HEIGHT_BUCKET_PX = 8;
 const CANONICAL_HEIGHT_LOCK_THRESHOLD_PX = 24;
@@ -318,10 +348,25 @@ export const MediaMasonryGrid = memo(function MediaMasonryGrid({
     scopeKey: string;
     anchorIndex: number;
     bottomFlush: boolean;
-  }>({
-    scopeKey: datasetScopeKey,
-    anchorIndex: 0,
-    bottomFlush: false,
+  }>(() => {
+    if (typeof window !== 'undefined' && scrollContainerRef && datasetScopeKey) {
+      const savedScrollTop = getLastHomeScrollTop();
+      if (savedScrollTop > TOP_NORMALIZE_THRESHOLD_PX) {
+        const savedPhase = getHomeMasonryPhase(datasetScopeKey);
+        if (savedPhase) {
+          return {
+            scopeKey: datasetScopeKey,
+            anchorIndex: savedPhase.anchorIndex,
+            bottomFlush: !hasMore && savedPhase.bottomFlush,
+          };
+        }
+      }
+    }
+    return {
+      scopeKey: datasetScopeKey,
+      anchorIndex: 0,
+      bottomFlush: false,
+    };
   });
   const anchorIndex = phaseState.scopeKey === datasetScopeKey ? phaseState.anchorIndex : 0;
   const bottomFlush =
@@ -338,6 +383,7 @@ export const MediaMasonryGrid = memo(function MediaMasonryGrid({
     expectedAnchorIndex: number;
     expectedBottomFlush: boolean;
     allowSameColumns?: boolean;
+    preserveAnchoredScroll?: boolean;
     directionOverride?: 'widen' | 'narrow';
   } | null>(null);
   const pendingMagneticChaseRef = useRef<{
@@ -371,6 +417,8 @@ export const MediaMasonryGrid = memo(function MediaMasonryGrid({
     }
   }, []);
 
+  const evaluateBottomFlushFromLiveViewportRef = useRef<() => void>(NOOP);
+
   const touchResizeSessionAnchor = useCallback(() => {
     if (typeof window === 'undefined') return;
     if (resizeSessionTimerRef.current !== null) {
@@ -379,6 +427,7 @@ export const MediaMasonryGrid = memo(function MediaMasonryGrid({
     resizeSessionTimerRef.current = window.setTimeout(() => {
       resizeSessionAnchorRef.current = null;
       resizeSessionTimerRef.current = null;
+      evaluateBottomFlushFromLiveViewportRef.current();
     }, 420);
   }, []);
 
@@ -490,6 +539,76 @@ export const MediaMasonryGrid = memo(function MediaMasonryGrid({
     };
   });
 
+  // Persist Home masonry phase (bottomFlush & anchorIndex) across Reader/Detail navigation
+  // so returning to the bottom of the Home feed restores pixel-identical alignment on Frame 0.
+  useEffect(() => {
+    if (!scrollContainerRef || !datasetScopeKey) return;
+    if (anchorIndex === 0 && !bottomFlush) {
+      if (getHomeMasonryPhase(datasetScopeKey)) {
+        clearHomeMasonryPhase();
+      }
+      return;
+    }
+    saveHomeMasonryPhase({
+      scopeKey: datasetScopeKey,
+      anchorIndex,
+      bottomFlush,
+      columns: masonry.columns,
+    });
+  }, [anchorIndex, bottomFlush, datasetScopeKey, masonry.columns, scrollContainerRef]);
+
+  const evaluateBottomFlushFromLiveViewport = useCallback(() => {
+    const prev = latestMetricsRef.current;
+    if (prev.hasMore || prev.bottomFlush || pendingReflowRef.current) return;
+    if (prev.containerWidth <= 0 || prev.viewportHeight <= 0 || prev.layoutItems.length === 0) {
+      return;
+    }
+    const scrollRoot = resolveScrollRoot();
+    if (scrollContainerRef && !scrollRoot) return;
+    const liveTop = scrollRoot ? scrollRoot.scrollTop : window.scrollY || 0;
+    const liveRelativeTop = Math.max(0, liveTop - prev.containerOffsetTop);
+    if (!isAtBottomForFlush(prev.hasMore, prev.totalHeight, prev.viewportHeight, liveRelativeTop)) {
+      return;
+    }
+    const innerEl = innerContainerRef.current;
+    if (innerEl) {
+      const snapshot = captureGridReflowSnapshot({
+        innerEl,
+        scrollRoot,
+        prevLayoutItems: prev.layoutItems,
+        prevColumns: prev.columns,
+        prevScrollTop: liveTop,
+        prevContainerOffsetTop: prev.containerOffsetTop,
+        prevViewportHeight: prev.viewportHeight,
+      });
+      pendingReflowRef.current = {
+        snapshot,
+        targetScrollTop: liveTop,
+        expectedColumns: prev.columns,
+        expectedWidth: prev.containerWidth,
+        expectedAnchorIndex: prev.anchorIndex,
+        expectedBottomFlush: true,
+        allowSameColumns: true,
+        directionOverride: 'narrow',
+      };
+      pendingMagneticChaseRef.current = null;
+    }
+    setPhaseState({
+      scopeKey: prev.scopeKey,
+      anchorIndex: prev.anchorIndex,
+      bottomFlush: true,
+    });
+  }, [resolveScrollRoot, scrollContainerRef]);
+
+  useIsomorphicLayoutEffect(() => {
+    evaluateBottomFlushFromLiveViewportRef.current = evaluateBottomFlushFromLiveViewport;
+  });
+
+  useEffect(() => {
+    if (hasMore || bottomFlush || resizeSessionAnchorRef.current) return;
+    evaluateBottomFlushFromLiveViewport();
+  }, [bottomFlush, containerWidth, evaluateBottomFlushFromLiveViewport, hasMore, masonry.totalHeight, viewportHeight]);
+
   const applyScrollPosition = useCallback(
     (targetScrollTop: number) => {
       const clamped = Math.max(0, Math.round(targetScrollTop));
@@ -590,37 +709,111 @@ export const MediaMasonryGrid = memo(function MediaMasonryGrid({
       touchResizeSessionAnchor();
       const anchor = resizeSessionAnchorRef.current;
 
+      const effectiveViewportH =
+        nextViewportHeight > 0 ? nextViewportHeight : prev.viewportHeight;
+
       // Pin anchorIndex on column change so the top-left visible comic ALWAYS stays at col 0
       if (anchor?.wasAtTop || prevRelativeScrollTop <= 4) {
         nextAnchorIndex = 0;
         nextBottomFlush = false;
       } else if (nextColumns !== prev.columns) {
         nextAnchorIndex = anchor ? anchor.index : 0;
-        nextBottomFlush = false;
       }
+      const preliminaryAnchorIndex = nextAnchorIndex;
 
-      const nextLayoutPreview = buildVirtualMasonryLayout({
+      const preliminaryLayout = buildVirtualMasonryLayout({
         items: prev.items,
         containerWidth: nextContainerWidth,
         gap: ITEM_GAP_PX,
         ordering: 'balanced-masonry',
-        anchorIndex: nextAnchorIndex,
-        bottomFlush: nextBottomFlush,
+        anchorIndex: preliminaryAnchorIndex,
+        bottomFlush: false,
         getPlacementHeight: prev.getPlacementHeight,
         getColumns: () => nextColumns,
         getItemKey,
         getItemHeight: prev.getEstimatedHeight,
       });
 
-      const anchoredScrollTop = computeAnchoredScrollTop({
+      const preliminaryScrollTop = computeAnchoredScrollTop({
         anchor,
-        nextLayoutItems: nextLayoutPreview.layoutItems,
+        nextLayoutItems: preliminaryLayout.layoutItems,
         prevScrollTop: currentScrollTop,
         prevContainerOffsetTop: prev.containerOffsetTop,
         nextContainerOffsetTop,
       });
 
+      if (!(anchor?.wasAtTop || prevRelativeScrollTop <= 4)) {
+        const currentScrollHeight = scrollRoot
+          ? scrollRoot.scrollHeight
+          : document.documentElement?.scrollHeight ?? 0;
+        const extraBelowGrid =
+          prev.totalHeight > 0
+            ? Math.max(0, currentScrollHeight - prev.containerOffsetTop - prev.totalHeight)
+            : 0;
+        const maxPossibleScrollTop = Math.max(
+          0,
+          nextContainerOffsetTop + preliminaryLayout.totalHeight + extraBelowGrid - effectiveViewportH
+        );
+        const effectiveNextScrollTop = Math.min(preliminaryScrollTop, maxPossibleScrollTop);
+        const effectiveNextRelativeTop = Math.max(
+          0,
+          effectiveNextScrollTop - nextContainerOffsetTop
+        );
+
+        if (effectiveNextRelativeTop <= TOP_NORMALIZE_THRESHOLD_PX) {
+          nextAnchorIndex = 0;
+          nextBottomFlush = false;
+        } else if (prev.bottomFlush) {
+          // Stay bottom-flushed across width/column changes whenever the resized grid remains
+          // scrolled past the top region; unflush if widening collapses the grid near the top.
+          nextBottomFlush = canMaintainBottomFlush(
+            prev.hasMore,
+            preliminaryLayout.totalHeight,
+            effectiveViewportH,
+            effectiveNextRelativeTop
+          );
+        } else {
+          // Also detect when resizing brings the bottom of the grid into the viewport.
+          nextBottomFlush = isAtBottomForFlush(
+            prev.hasMore,
+            preliminaryLayout.totalHeight,
+            effectiveViewportH,
+            effectiveNextRelativeTop
+          );
+        }
+      }
+
+      const needsRebuild =
+        nextBottomFlush || nextAnchorIndex !== preliminaryAnchorIndex;
+      const nextLayoutPreview = needsRebuild
+        ? buildVirtualMasonryLayout({
+            items: prev.items,
+            containerWidth: nextContainerWidth,
+            gap: ITEM_GAP_PX,
+            ordering: 'balanced-masonry',
+            anchorIndex: nextAnchorIndex,
+            bottomFlush: nextBottomFlush,
+            getPlacementHeight: prev.getPlacementHeight,
+            getColumns: () => nextColumns,
+            getItemKey,
+            getItemHeight: prev.getEstimatedHeight,
+          })
+        : preliminaryLayout;
+
+      const anchoredScrollTop = needsRebuild
+        ? computeAnchoredScrollTop({
+            anchor,
+            nextLayoutItems: nextLayoutPreview.layoutItems,
+            prevScrollTop: currentScrollTop,
+            prevContainerOffsetTop: prev.containerOffsetTop,
+            nextContainerOffsetTop,
+          })
+        : preliminaryScrollTop;
+
       const innerEl = innerContainerRef.current;
+      const sameColumnsPhaseChange =
+        nextColumns === prev.columns &&
+        (nextAnchorIndex !== prev.anchorIndex || nextBottomFlush !== prev.bottomFlush);
       if (
         (nextColumns !== prev.columns ||
           nextAnchorIndex !== prev.anchorIndex ||
@@ -648,6 +841,13 @@ export const MediaMasonryGrid = memo(function MediaMasonryGrid({
           expectedWidth: nextContainerWidth,
           expectedAnchorIndex: nextAnchorIndex,
           expectedBottomFlush: nextBottomFlush,
+          allowSameColumns: sameColumnsPhaseChange ? true : undefined,
+          preserveAnchoredScroll: sameColumnsPhaseChange ? true : undefined,
+          directionOverride: sameColumnsPhaseChange
+            ? nextBottomFlush
+              ? 'narrow'
+              : 'widen'
+            : undefined,
         };
         pendingMagneticChaseRef.current = null;
       } else if (nextContainerWidth !== prev.containerWidth && innerEl) {
@@ -760,42 +960,38 @@ export const MediaMasonryGrid = memo(function MediaMasonryGrid({
         !prev.hasMore &&
         !prev.bottomFlush &&
         !pendingReflowRef.current &&
-        prev.totalHeight > prev.viewportHeight + 200 &&
-        nextRelativeTop > Math.max(240, prev.viewportHeight * 0.45)
+        isAtBottomForFlush(prev.hasMore, prev.totalHeight, prev.viewportHeight, nextRelativeTop)
       ) {
         // Apple-style bottom-arrival flush latch: align all populated columns to exact totalHeight
         // with 0px totalHeight delta (zero scroll jump) and stay latched until returning to top.
-        const distanceToBottom = prev.totalHeight - (nextRelativeTop + prev.viewportHeight);
-        if (distanceToBottom <= BOTTOM_FLUSH_THRESHOLD_PX) {
-          const innerEl = innerContainerRef.current;
-          if (innerEl && prev.layoutItems.length > 0) {
-            const snapshot = captureGridReflowSnapshot({
-              innerEl,
-              scrollRoot: liveScrollRoot,
-              prevLayoutItems: prev.layoutItems,
-              prevColumns: prev.columns,
-              prevScrollTop: nextTop,
-              prevContainerOffsetTop: prev.containerOffsetTop,
-              prevViewportHeight: prev.viewportHeight,
-            });
-            pendingReflowRef.current = {
-              snapshot,
-              targetScrollTop: nextTop,
-              expectedColumns: prev.columns,
-              expectedWidth: prev.containerWidth,
-              expectedAnchorIndex: prev.anchorIndex,
-              expectedBottomFlush: true,
-              allowSameColumns: true,
-              directionOverride: 'narrow',
-            };
-            pendingMagneticChaseRef.current = null;
-          }
-          setPhaseState({
-            scopeKey: prev.scopeKey,
-            anchorIndex: prev.anchorIndex,
-            bottomFlush: true,
+        const innerEl = innerContainerRef.current;
+        if (innerEl && prev.layoutItems.length > 0) {
+          const snapshot = captureGridReflowSnapshot({
+            innerEl,
+            scrollRoot: liveScrollRoot,
+            prevLayoutItems: prev.layoutItems,
+            prevColumns: prev.columns,
+            prevScrollTop: nextTop,
+            prevContainerOffsetTop: prev.containerOffsetTop,
+            prevViewportHeight: prev.viewportHeight,
           });
+          pendingReflowRef.current = {
+            snapshot,
+            targetScrollTop: nextTop,
+            expectedColumns: prev.columns,
+            expectedWidth: prev.containerWidth,
+            expectedAnchorIndex: prev.anchorIndex,
+            expectedBottomFlush: true,
+            allowSameColumns: true,
+            directionOverride: 'narrow',
+          };
+          pendingMagneticChaseRef.current = null;
         }
+        setPhaseState({
+          scopeKey: prev.scopeKey,
+          anchorIndex: prev.anchorIndex,
+          bottomFlush: true,
+        });
       }
 
       setScrollTop(nextTop);
@@ -856,7 +1052,7 @@ export const MediaMasonryGrid = memo(function MediaMasonryGrid({
       pendingReflowRef.current = null;
       pendingMagneticChaseRef.current = null;
       spring.snap(innerEl, containerWidth, computeRowH);
-      if (!pendingReflow.allowSameColumns) {
+      if (!pendingReflow.allowSameColumns || pendingReflow.preserveAnchoredScroll) {
         const exactTarget = resizeSessionAnchorRef.current
           ? computeAnchoredScrollTop({
               anchor: resizeSessionAnchorRef.current,
@@ -1028,6 +1224,7 @@ export const MediaMasonryGrid = memo(function MediaMasonryGrid({
     <div ref={containerRef}>
       <div
         ref={innerContainerRef}
+        data-bottom-flush={bottomFlush ? 'true' : 'false'}
         className="relative [overflow-anchor:none]"
         style={{ height: `${masonry.totalHeight}px` }}
       >

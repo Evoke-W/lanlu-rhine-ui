@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { playRhineSfx } from '@/lib/audio/rhine-sfx';
 import { cn } from '@/lib/utils/utils';
 
@@ -13,6 +13,8 @@ export interface RhineElevationRulerSliderProps {
   detentTitle?: string;
   minLabel: string;
   maxLabel: string;
+  compactMinLabel?: string;
+  compactMaxLabel?: string;
   ariaLabel: string;
   testId?: string;
   /** Seed shifts the YHMX topographic cross-section strata so each slider has its own organic elevation profile */
@@ -23,6 +25,13 @@ export interface RhineElevationRulerSliderProps {
 const VIEW_W = 640;
 const BASELINE_Y = 44;
 const TICK_COUNT = 32;
+const COMPACT_SLIDER_WIDTH_PX = 440;
+
+function deriveCompactLabel(label: string): string {
+  const trimmed = label.trim();
+  const token = trimmed.split(/\s+/)[0];
+  return token || trimmed;
+}
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
@@ -97,13 +106,37 @@ export function RhineElevationRulerSlider({
   detentTitle,
   minLabel,
   maxLabel,
+  compactMinLabel,
+  compactMaxLabel,
   ariaLabel,
   testId,
   contourSeed = 1,
   onChange,
 }: RhineElevationRulerSliderProps) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const syncWidth = () => {
+      const w = el.clientWidth;
+      if (w > 0) {
+        setMeasuredWidth((prev) => (prev === w ? prev : w));
+      }
+    };
+    syncWidth();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(syncWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const shortMinLabel = compactMinLabel ?? deriveCompactLabel(minLabel);
+  const shortMaxLabel = compactMaxLabel ?? deriveCompactLabel(maxLabel);
+  const isCompact = measuredWidth !== null && measuredWidth < COMPACT_SLIDER_WIDTH_PX;
 
   const ratio = clamp((value - min) / Math.max(1, max - min), 0, 1);
   const pct = ratio * 100;
@@ -175,9 +208,23 @@ export function RhineElevationRulerSlider({
   };
 
   const isAtDetent = typeof detentValue === 'number' && value === detentValue;
+  const detentLabelShiftClass =
+    detentPct !== null && detentPct <= 24
+      ? isCompact
+        ? 'translate-x-[26%]'
+        : measuredWidth === null
+          ? 'translate-x-[26%] sm:translate-x-0'
+          : ''
+      : detentPct !== null && detentPct >= 76
+        ? isCompact
+          ? '-translate-x-[28%]'
+          : measuredWidth === null
+            ? '-translate-x-[28%] sm:translate-x-0'
+            : ''
+        : '';
 
   return (
-    <div className="select-none pt-1">
+    <div ref={rootRef} className="select-none pt-1">
       {/* YHMX A — A' Elevation Cross-Section Ruler Track */}
       <div className="flex items-end gap-2">
         <span
@@ -327,8 +374,24 @@ export function RhineElevationRulerSlider({
       </div>
 
       {/* Bottom Endpoints + Interactive Magnetic Detent Pin */}
-      <div className="pointer-events-none relative mt-1 h-5 px-5 font-mono text-[10px] text-muted-foreground">
-        <span className="absolute left-5">{minLabel}</span>
+      <div className="pointer-events-none relative mt-1 h-5 font-mono text-[10px] text-muted-foreground">
+        <span
+          className={cn(
+            'absolute top-0 leading-none whitespace-nowrap',
+            measuredWidth === null ? 'left-0 sm:left-5' : isCompact ? 'left-0' : 'left-5'
+          )}
+        >
+          {measuredWidth === null ? (
+            <>
+              <span className="hidden sm:inline">{minLabel}</span>
+              <span className="sm:hidden">{shortMinLabel}</span>
+            </>
+          ) : isCompact ? (
+            shortMinLabel
+          ) : (
+            minLabel
+          )}
+        </span>
         {detentPct !== null && detentLabel ? (
           <button
             type="button"
@@ -351,12 +414,34 @@ export function RhineElevationRulerSlider({
                   : 'border-foreground/50 bg-background'
               )}
             />
-            <span className={cn('whitespace-nowrap leading-none', isAtDetent && 'font-bold text-foreground')}>
+            <span
+              className={cn(
+                'whitespace-nowrap leading-none',
+                detentLabelShiftClass,
+                isAtDetent && 'font-bold text-foreground'
+              )}
+            >
               {detentLabel}
             </span>
           </button>
         ) : null}
-        <span className="absolute right-5">{maxLabel}</span>
+        <span
+          className={cn(
+            'absolute top-0 leading-none whitespace-nowrap',
+            measuredWidth === null ? 'right-0 sm:right-5' : isCompact ? 'right-0' : 'right-5'
+          )}
+        >
+          {measuredWidth === null ? (
+            <>
+              <span className="hidden sm:inline">{maxLabel}</span>
+              <span className="sm:hidden">{shortMaxLabel}</span>
+            </>
+          ) : isCompact ? (
+            shortMaxLabel
+          ) : (
+            maxLabel
+          )}
+        </span>
       </div>
     </div>
   );

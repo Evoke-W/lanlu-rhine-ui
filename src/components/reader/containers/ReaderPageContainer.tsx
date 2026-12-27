@@ -18,6 +18,8 @@ import {
   clearArchiveDetailParentStack,
   clearReaderOriginHomeCover,
   getLastHomeUrl,
+  getLastLibraryUrl,
+  getReaderOriginHomeCover,
   markReaderChainedRelated,
   removeArchiveDetailParent,
   resolveHomeReturnCoverId,
@@ -145,6 +147,41 @@ function getPagePathFileName(path?: string | null): string {
   if (!normalized) return '';
   const segments = normalized.split('/');
   return segments[segments.length - 1] || normalized;
+}
+
+function sanitizeDownloadFileBase(raw: string): string {
+  return String(raw || '')
+    .replace(/[<>:"/\\|?*\x00-\x1f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 64);
+}
+
+function inferExtensionFromMime(mimeType: string, fallbackType?: string): string {
+  const normalized = String(mimeType || '').split(';')[0].trim().toLowerCase();
+  const map: Record<string, string> = {
+    'image/jpeg': '.jpg',
+    'image/jpg': '.jpg',
+    'image/png': '.png',
+    'image/webp': '.webp',
+    'image/gif': '.gif',
+    'image/avif': '.avif',
+    'image/bmp': '.bmp',
+    'image/svg+xml': '.svg',
+    'image/jxl': '.jxl',
+    'video/mp4': '.mp4',
+    'video/webm': '.webm',
+    'audio/mpeg': '.mp3',
+    'audio/flac': '.flac',
+    'audio/ogg': '.ogg',
+    'audio/wav': '.wav',
+    'text/html': '.html',
+  };
+  if (map[normalized]) return map[normalized];
+  if (fallbackType === 'video') return '.mp4';
+  if (fallbackType === 'audio') return '.mp3';
+  if (fallbackType === 'html') return '.html';
+  return '.jpg';
 }
 
 function computeCommonPrefixLength(values: string[]): number {
@@ -419,7 +456,7 @@ function ReaderContent() {
   }, [webtoonContentElement]);
 
   const armCurrentReaderPageFlight = useCallback(
-    (target: 'home' | 'archive', flightId: string) => {
+    (target: 'home' | 'library' | 'archive', flightId: string) => {
       if (typeof window === 'undefined' || !flightId) return;
       const currentImg = imageRefs.current[currentPageRef.current] ?? null;
       const fallbackImg = readerAreaRef.current?.querySelector<HTMLImageElement>('img[src]');
@@ -471,7 +508,7 @@ function ReaderContent() {
   }, []);
 
   const performSmoothReaderExit = useCallback(
-    (destination: string, flightTarget: 'home' | 'archive' | null, flightId: string | null) => {
+    (destination: string, flightTarget: 'home' | 'library' | 'archive' | null, flightId: string | null) => {
       if (exitingReaderRef.current) return;
       exitingReaderRef.current = true;
       setIsExitingReader(true);
@@ -501,25 +538,47 @@ function ReaderContent() {
     const lastPath = getStoredPath('last');
     const currentPath = getStoredPath('current');
     const targetArchiveId = currentArchiveIdRef.current || queryArchiveId;
+    const readerOrigin = getReaderOriginHomeCover();
+
+    const resolveKnownSurfaceUrl = (path: string): string => {
+      if (path === '/' || path.startsWith('/?')) return getLastHomeUrl();
+      if (path === '/library' || path.startsWith('/library?') || path.startsWith('/library/')) {
+        return readerOrigin?.surface === 'library'
+          ? readerOrigin.returnUrl || getLastLibraryUrl()
+          : getLastLibraryUrl();
+      }
+      return path;
+    };
 
     let destination: string;
     if (lastPath && !lastPath.startsWith('/reader')) {
-      destination = lastPath === '/' || lastPath.startsWith('/?') ? getLastHomeUrl() : lastPath;
+      destination = resolveKnownSurfaceUrl(lastPath);
     } else if (currentPath && !currentPath.startsWith('/reader')) {
-      destination = currentPath === '/' || currentPath.startsWith('/?') ? getLastHomeUrl() : currentPath;
+      destination = resolveKnownSurfaceUrl(currentPath);
+    } else if (readerOrigin?.surface === 'library') {
+      destination = readerOrigin.returnUrl || getLastLibraryUrl();
     } else if (targetArchiveId) {
       destination = `/archive?id=${targetArchiveId}`;
     } else {
       destination = getLastHomeUrl();
     }
 
-    let flightTarget: 'home' | 'archive' | null = null;
+    let flightTarget: 'home' | 'library' | 'archive' | null = null;
     let flightId: string | null = null;
     if (typeof window !== 'undefined' && targetArchiveId) {
       const isHomeDest = destination === '/' || destination.startsWith('/?');
+      const isLibraryDest =
+        destination === '/library' ||
+        destination.startsWith('/library?') ||
+        destination.startsWith('/library/');
       const isArchiveDest = destination.startsWith('/archive');
       if (isHomeDest) {
         flightTarget = 'home';
+        flightId = resolveHomeReturnCoverId(targetArchiveId);
+        clearReaderOriginHomeCover();
+        clearArchiveDetailParentStack();
+      } else if (isLibraryDest) {
+        flightTarget = 'library';
         flightId = resolveHomeReturnCoverId(targetArchiveId);
         clearReaderOriginHomeCover();
         clearArchiveDetailParentStack();
@@ -2837,6 +2896,97 @@ function ReaderContent() {
     }
   }, [activeArchiveId, effectivePages, sourceArchiveId, t]);
 
+  const [isDownloadingPage, setIsDownloadingPage] = useState(false);
+
+  const currentDownloadTarget = useMemo(() => {
+    if (isCollectionEndPage) return null;
+    const page = effectivePages[currentRealPage];
+    if (!page) return null;
+    const pageArchiveId =
+      (typeof (page as { archiveId?: string }).archiveId === 'string' && (page as { archiveId?: string }).archiveId) ||
+      activeArchiveId ||
+      sourceArchiveId ||
+      '';
+    const rawUrl =
+      ArchiveService.getResolvedPageUrl(page) ||
+      page.url ||
+      imageLoading.cachedPages[currentRealPage] ||
+      (pageArchiveId && page.path ? ArchiveService.getPageUrl(pageArchiveId, page.path) : '');
+    if (!rawUrl) return null;
+
+    const url = ArchiveService.addTokenToUrl(rawUrl);
+    const rawFileName = getPagePathFileName(page.path);
+    const extMatch = rawFileName.match(/(\.[a-z0-9]{1,8})$/i);
+    const ext = extMatch ? extMatch[1].toLowerCase() : '';
+    const digits = Math.max(2, String(Math.max(1, sliderTotalPages)).length);
+    const pageNum = String(Math.max(1, activeLocalPage + 1)).padStart(digits, '0');
+    const safeTitle = sanitizeDownloadFileBase(displayArchiveTitle);
+    const baseName = safeTitle ? `${safeTitle}_P${pageNum}` : `page_${pageNum}`;
+
+    return {
+      url,
+      baseName,
+      ext,
+      effectiveType: page.effectiveType,
+    };
+  }, [
+    activeArchiveId,
+    activeLocalPage,
+    currentRealPage,
+    displayArchiveTitle,
+    effectivePages,
+    imageLoading.cachedPages,
+    isCollectionEndPage,
+    sliderTotalPages,
+    sourceArchiveId,
+  ]);
+
+  const handleDownloadCurrentPage = useCallback(async () => {
+    if (!currentDownloadTarget || isDownloadingPage || typeof window === 'undefined') return;
+    setIsDownloadingPage(true);
+
+    const triggerAnchorDownload = (href: string, fileName: string, newTab = false) => {
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = fileName;
+      link.rel = 'noopener';
+      if (newTab) link.target = '_blank';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    };
+
+    try {
+      const response = await fetch(currentDownloadTarget.url, { credentials: 'include' });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const blob = await response.blob();
+      const resolvedExt =
+        currentDownloadTarget.ext ||
+        inferExtensionFromMime(blob.type || response.headers.get('content-type') || '', currentDownloadTarget.effectiveType);
+      const fileName = `${currentDownloadTarget.baseName}${resolvedExt}`;
+      const objectUrl = URL.createObjectURL(blob);
+      triggerAnchorDownload(objectUrl, fileName);
+      window.setTimeout(() => {
+        URL.revokeObjectURL(objectUrl);
+      }, 10000);
+    } catch (err) {
+      // If a cross-origin image blocks fetch(), fall back to direct anchor download;
+      // otherwise report the error clearly.
+      const isNetworkOrCors = err instanceof TypeError;
+      if (isNetworkOrCors) {
+        const fallbackName = `${currentDownloadTarget.baseName}${currentDownloadTarget.ext || ''}`;
+        triggerAnchorDownload(currentDownloadTarget.url, fallbackName, true);
+      } else {
+        logger.error('Failed to download current reader page', err);
+        toast.error(t('reader.downloadPageFailed'));
+      }
+    } finally {
+      setIsDownloadingPage(false);
+    }
+  }, [currentDownloadTarget, isDownloadingPage, t]);
+
   // Choreographed entrance for ReaderSidebar, ReaderTopBar & ReaderFloatingControls (Apple fluid glide-in, 100% interruptible)
   const [readerChromeEntered, setReaderChromeEntered] = useState(false);
   const [isInitialChromeEnter, setIsInitialChromeEnter] = useState(true);
@@ -3369,6 +3519,9 @@ function ReaderContent() {
 	        onPreloadCountChange={setPreloadCount}
 	        isFavorited={archive.isFavorited}
 	        onToggleFavorite={archive.toggleFavorite}
+	        onDownloadCurrentPage={handleDownloadCurrentPage}
+	        canDownloadCurrentPage={Boolean(currentDownloadTarget)}
+	        isDownloadingPage={isDownloadingPage}
 	        t={t}
 	      />
 

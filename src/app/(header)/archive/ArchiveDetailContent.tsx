@@ -47,6 +47,8 @@ import {
   consumeArchiveDetailScroll,
   getCachedArchiveRelated,
   getLastHomeUrl,
+  getLastLibraryUrl,
+  getReaderOriginHomeCover,
   peekArchiveDetailScroll,
   popArchiveDetailParent,
   popArchiveDetailReturnUrl,
@@ -1079,10 +1081,10 @@ export function ArchiveDetailContent() {
           try {
             const sourceId = `source:${sourceNamespace}:${remoteId}`;
             await ArchiveService.downloadArchive(sourceId);
-            success('下载任务已创建');
+            success(t('source.downloadTaskCreated'));
             router.push('/settings/tasks');
           } catch {
-            showError('创建下载任务失败');
+            showError(t('source.downloadTaskCreateFailed'));
           }
           return;
         }
@@ -1168,7 +1170,12 @@ export function ArchiveDetailContent() {
                 onClick={() => {
                   const parentArchiveId = popArchiveDetailParent(metadata.arcid);
                   const originReturnUrl = parentArchiveId ? null : popArchiveDetailReturnUrl(metadata.arcid);
-                  const isReturningHome = !parentArchiveId && !originReturnUrl;
+                  const readerOrigin = getReaderOriginHomeCover();
+                  const isReturningLibrary =
+                    !parentArchiveId &&
+                    (Boolean(originReturnUrl?.startsWith('/library')) ||
+                      (!originReturnUrl && readerOrigin?.surface === 'library'));
+                  const isReturningHome = !parentArchiveId && !originReturnUrl && !isReturningLibrary;
                   const coverEl = heroCoverRef.current;
                   const rect = coverEl?.getBoundingClientRect();
                   const coverSrc = coverAssetId ? `/api/assets/${coverAssetId}` : '';
@@ -1178,12 +1185,17 @@ export function ArchiveDetailContent() {
                       ? imgEl.naturalWidth / imgEl.naturalHeight
                       : undefined;
                   if (rect && coverSrc && rect.width >= 8 && rect.height >= 8) {
-                    if (parentArchiveId || isReturningHome) {
+                    if (parentArchiveId || isReturningHome || isReturningLibrary) {
+                      const flightTarget = parentArchiveId
+                        ? 'archive'
+                        : isReturningLibrary
+                          ? 'library'
+                          : 'home';
                       const flightId = parentArchiveId
                         ? metadata.arcid
                         : resolveHomeReturnCoverId(metadata.arcid);
                       armRouteCoverFlight({
-                        target: parentArchiveId ? 'archive' : 'home',
+                        target: flightTarget,
                         id: flightId,
                         src: imgEl?.currentSrc || coverSrc,
                         fromRect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
@@ -1193,13 +1205,17 @@ export function ArchiveDetailContent() {
                       });
                     }
                   }
-                  if (isReturningHome) {
+                  if (isReturningHome || isReturningLibrary) {
                     clearReaderOriginHomeCover();
                     clearArchiveDetailParentStack();
                   }
                   const destination = parentArchiveId
                     ? `/archive?id=${parentArchiveId}`
-                    : originReturnUrl || getLastHomeUrl();
+                    : isReturningLibrary
+                      ? (originReturnUrl?.startsWith('/library')
+                          ? originReturnUrl
+                          : readerOrigin?.returnUrl) || getLastLibraryUrl()
+                      : originReturnUrl || getLastHomeUrl();
                   router.push(destination, { scroll: false });
                 }}
                 className="rhine-chamfer-sm rhine-press-wipe rhine-field inline-flex items-center gap-1.5 border border-border bg-card/85 px-2.5 py-0.5 text-foreground"

@@ -14,7 +14,7 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      "rhine-radius-control inline-flex h-10 items-center justify-center border border-border/80 bg-muted/65 p-1 text-muted-foreground",
+      "rhine-radius-control inline-flex min-h-10 h-auto items-stretch justify-center gap-1 border border-border/80 bg-muted/65 p-1 text-muted-foreground",
       className
     )}
     {...props}
@@ -29,7 +29,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "rhine-tabs-trigger rhine-radius-chip inline-flex items-center justify-center whitespace-nowrap border-b-2 border-transparent px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-b-rhine-accent data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs",
+      "rhine-tabs-trigger rhine-radius-chip relative inline-flex items-center justify-center whitespace-nowrap overflow-hidden border border-transparent px-3 py-1.5 text-sm font-medium leading-5 ring-offset-background transition-[background-color,color,border-color,box-shadow,transform] duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs",
       className
     )}
     {...props}

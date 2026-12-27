@@ -6,6 +6,7 @@ import { Moon, Sun } from 'lucide-react';
 import { useTheme } from './theme-provider';
 import { runRhineThemeTransition } from '@/lib/utils/view-transition';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils/utils';
 
 function triggerCircleThemeSwitch(
   event: React.MouseEvent<HTMLButtonElement>,
@@ -31,7 +32,7 @@ function triggerCircleThemeSwitch(
   });
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({ className }: { className?: string } = {}) {
   const { resolvedTheme, setTheme } = useTheme();
   const nextTheme = resolvedTheme === 'light' ? 'dark' : 'light';
 
@@ -41,7 +42,10 @@ export function ThemeToggle() {
       size="icon"
       data-sfx="toggle"
       onClick={(e) => triggerCircleThemeSwitch(e, () => setTheme(nextTheme))}
-      className="relative h-7 w-7 shrink-0 rounded-xs border border-transparent text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground sm:h-9 sm:w-9"
+      className={cn(
+        'relative h-7 w-7 shrink-0 rounded-xs border border-transparent text-muted-foreground transition-[width,height,background-color,color,border-color,transform] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-border hover:bg-accent hover:text-foreground sm:h-9 sm:w-9',
+        className
+      )}
       title={resolvedTheme === 'light' ? '切换到深色主题' : '切换到浅色主题'}
     >
       <Sun className="h-3.5 w-3.5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0 sm:h-[1.15rem] sm:w-[1.15rem]" />
@@ -52,7 +56,7 @@ export function ThemeToggle() {
 }
 
 // 简单的主题切换按钮版本（用于移动端菜单与阅读器）
-export function ThemeButton() {
+export function ThemeButton({ className }: { className?: string } = {}) {
   const { resolvedTheme, setTheme } = useTheme();
   const nextTheme = resolvedTheme === 'light' ? 'dark' : 'light';
 
@@ -62,7 +66,10 @@ export function ThemeButton() {
       size="icon"
       data-sfx="toggle"
       onClick={(e) => triggerCircleThemeSwitch(e, () => setTheme(nextTheme))}
-      className="relative h-7 w-7 shrink-0 rounded-xs border border-transparent text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground sm:h-9 sm:w-9"
+      className={cn(
+        'relative h-7 w-7 shrink-0 rounded-xs border border-transparent text-muted-foreground transition-[width,height,background-color,color,border-color,transform] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-border hover:bg-accent hover:text-foreground sm:h-9 sm:w-9',
+        className
+      )}
       title={resolvedTheme === 'light' ? '切换到深色主题' : '切换到浅色主题'}
     >
       <Sun className="h-3.5 w-3.5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0 sm:h-[1.15rem] sm:w-[1.15rem]" />

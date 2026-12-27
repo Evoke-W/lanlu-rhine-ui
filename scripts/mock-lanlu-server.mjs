@@ -58,7 +58,7 @@ const categories = [
     icon: 'book',
     sort_order: 1,
     enabled: true,
-    archive_count: 8,
+    archive_count: 60,
     plugins: ['ehplugin'],
   },
   {
@@ -70,7 +70,7 @@ const categories = [
     icon: 'image',
     sort_order: 2,
     enabled: true,
-    archive_count: 6,
+    archive_count: 56,
     plugins: [],
   },
   {
@@ -82,7 +82,7 @@ const categories = [
     icon: 'folder',
     sort_order: 3,
     enabled: true,
-    archive_count: 4,
+    archive_count: 54,
     plugins: [],
   },
 ];
@@ -170,42 +170,118 @@ const sampleTags = [
   'artist:columbia_press,category:artbook,character:saria,other:full color,language:chinese,parody:arknights',
   'artist:analysis_os,category:manga,character:silence,female:glasses,other:uncensored,language:japanese',
   'artist:trimounts,category:image set,character:kristen,other:high-res,source:https://example.com/archive/rhine-lab-demo-very-long-url-for-wrapping-check',
+  'artist:rhine_lab,category:manga,character:muelsyse,character:silence,language:chinese,parody:arknights',
+  'artist:columbia_press,category:doujinshi,character:saria,character:kristen,other:full color,language:japanese',
   '', // untagged sample so "无标签档案" smart filter returns matches
 ];
 
-const archives = sampleTitles.map((title, idx) => {
-  const catId = idx < 8 ? 1 : idx < 14 ? 2 : 3;
-  const arcid = `2BC76BB3${String(idx + 10).padStart(2, '0')}MOCK${String(idx).padStart(2, '0')}`;
-  const coverId = 1000 + idx;
-  const createdMs = Date.now() - idx * 86_400_000;
-  return {
-    arcid,
-    id: idx + 1,
-    category_id: catId,
-    title,
-    filename: `${arcid}.cbz`,
-    description: `莱茵生命离线前端测试样本 #${String(idx + 1).padStart(2, '0')}。支持修改标题、摘要、标签、收藏、进度、删除以及多页漫画阅读器离线预览。`,
-    tags: sampleTags[idx % sampleTags.length],
-    pagecount: 8,
-    progress: idx % 3 === 0 ? 3 : 0,
-    isnew: idx % 4 === 0,
-    isfavorite: idx % 5 === 0,
-    archivetype: 'archive',
-    file_size: 24_500_000 + idx * 1_850_000,
-    created_at: new Date(createdMs).toISOString(),
-    updated_at: new Date(createdMs + 43_200_000).toISOString(),
-    last_read_time: idx % 3 === 0 ? new Date(Date.now() - idx * 3600_000).toISOString() : '',
-    release_at: new Date(createdMs).toISOString().slice(0, 10),
-    assets: { cover: coverId },
-    cover_asset_id: coverId,
-  };
-});
+const categoryMockConfig = [
+  {
+    id: 1,
+    count: 60,
+    seeds: sampleTitles.slice(0, 8),
+    prefixes: ['[莱茵生态科]', '[结构科]', '[同人合集]', '[外勤档案]', '[哥伦比亚特辑]', '[防卫科]', '[医疗部]', '[单行本]'],
+    themes: [
+      '生态穹顶观测手记',
+      '莱茵生命日常喜剧四格精选',
+      '缪尔赛思水态分身观测日志',
+      '塞雷娅防卫科执勤纪事',
+      '赫默医疗部夜班手记',
+      '特里蒙城区外勤巡检录',
+      '孤星计划幕后日常番外',
+      '多索雷斯假日考察短篇集',
+      '源石研究课茶话会实录',
+      '总辖室机密轶事合集',
+    ],
+  },
+  {
+    id: 2,
+    count: 56,
+    seeds: sampleTitles.slice(8, 14),
+    prefixes: ['[画册]', '[概念原画]', '[设定集]', '[视觉研究]', '[特刊]', '[全彩插画]', '[档案修复]', '[纪念画集]'],
+    themes: [
+      '拓荒纪元视觉设定图鉴',
+      '维多利亚建筑与等高线测绘',
+      '极光与深空光谱采样集',
+      '工业机械动效曲线解析图册',
+      '哥伦比亚现代主义海报典藏',
+      '莱茵生命实验室光影美术集',
+      '莫比乌斯环视觉动力学图谱',
+      '星轨空间站概念设计原稿',
+      '干员制服工艺与材质设定集',
+      '旧世代终端界面考古手稿',
+    ],
+  },
+  {
+    id: 3,
+    count: 54,
+    seeds: sampleTitles.slice(14, 18),
+    prefixes: ['[实验样本]', '[资料]', '[基准测试]', '[光学验证]', '[排版校验]', '[长标题样本]', '[归档样本]', '[终端调试]'],
+    themes: [
+      '高对比度漫画页阅读测试样本',
+      '瀑布流网格动态重排压测档案',
+      '分区行模式跨页加载验证集',
+      '横向封面裁剪对齐校验样本',
+      '超长标签自动换行与截断实验卷',
+      '双页拼合与阅读进度同步样本',
+      '多语种乱码过渡排版测试档案',
+      '离线预览缓存与缩略图响应测试',
+      '液态玻璃磨砂折射对比基准卷',
+      '目录索引与智能筛选联动样本',
+    ],
+  },
+];
+
+const archives = [];
+{
+  let globalIdx = 0;
+  for (const cfg of categoryMockConfig) {
+    for (let i = 0; i < cfg.count; i += 1) {
+      const idx = globalIdx++;
+      const vol = String(i + 1).padStart(2, '0');
+      const title =
+        i < cfg.seeds.length
+          ? cfg.seeds[i]
+          : `${cfg.prefixes[i % cfg.prefixes.length]} ${cfg.themes[(i + cfg.id * 3) % cfg.themes.length]} Vol.${vol}${i % 7 === 0 ? ' [无修正]' : i % 11 === 0 ? ' — 分区翻页与长标题截断测试样本' : ''}`;
+      const arcid = `2BC76BB3C${cfg.id}${String(i + 1).padStart(3, '0')}MK${String(idx).padStart(3, '0')}`;
+      const coverId = 1000 + idx;
+      const daysAgo = i < 6 ? i : 7 + ((idx * 3) % 180);
+      const createdMs = Date.now() - daysAgo * 86_400_000 - (i % 12) * 3_600_000;
+      const pagecount = 8 + ((idx * 5) % 36);
+      const isLandscapeCover = idx % 5 === 4;
+      const progress = idx % 3 === 0 ? Math.min(pagecount, 3 + (idx % 12)) : 0;
+      archives.push({
+        arcid,
+        id: idx + 1,
+        category_id: cfg.id,
+        title,
+        filename: `${arcid}.cbz`,
+        description: `莱茵生命离线前端测试样本 #${String(idx + 1).padStart(3, '0')}（分类 #${cfg.id} · 第 ${vol} 卷${isLandscapeCover ? ' · 横向封面样本' : ''}）。支持修改标题、摘要、标签、收藏、进度、删除以及多页漫画阅读器离线预览。`,
+        tags: sampleTags[(idx + cfg.id) % sampleTags.length],
+        pagecount,
+        progress,
+        isnew: idx % 4 === 0,
+        isfavorite: idx % 5 === 0,
+        archivetype: 'archive',
+        file_size: 18_500_000 + (idx % 40) * 1_850_000,
+        created_at: new Date(createdMs).toISOString(),
+        updated_at: new Date(createdMs + 43_200_000).toISOString(),
+        last_read_time: progress > 0 ? new Date(Date.now() - (idx % 72) * 3_600_000).toISOString() : '',
+        release_at: new Date(createdMs).toISOString().slice(0, 10),
+        assets: { cover: coverId },
+        cover_asset_id: coverId,
+        _landscapeCover: isLandscapeCover,
+      });
+    }
+  }
+}
 
 function recomputeCategoryCounts() {
   for (const cat of categories) {
     cat.archive_count = archives.filter((a) => a.category_id === cat.id).length;
   }
 }
+recomputeCategoryCounts();
 
 const plugins = [
   {
@@ -409,9 +485,9 @@ const tasks = [
     priority: 10,
     group_id: '76385b8991aa4232680fca29d8a913f6c7ddc34a',
     trigger_source: 'manual',
-    message: '已完成 18 组离线测试样本封面生成',
+    message: `已完成 ${archives.length} 组离线测试样本封面生成`,
     result: 'ok',
-    log: '[mock-worker] generated 18 SVG covers cleanly\n[mock-worker] source=https://github.com/copurxia/lanlu/releases/download/nightly/very-long-mock-url-to-test-line-wrap',
+    log: `[mock-worker] generated ${archives.length} SVG covers cleanly\n[mock-worker] source=https://github.com/copurxia/lanlu/releases/download/nightly/very-long-mock-url-to-test-line-wrap`,
     created_at: new Date(Date.now() - 3600_000).toISOString(),
     started_at: new Date(Date.now() - 3595_000).toISOString(),
     completed_at: new Date(Date.now() - 3580_000).toISOString(),
@@ -425,9 +501,9 @@ const tasks = [
     priority: 20,
     group_id: 'rhine-mock-scan',
     trigger_source: 'scan_all_categories',
-    message: '已索引 3 个分类目录（18 个档案）',
+    message: `已索引 ${categories.length} 个分类目录（${archives.length} 个档案）`,
     result: 'ok',
-    log: '[mock-worker] scan complete: 18 archives indexed across 3 categories',
+    log: `[mock-worker] scan complete: ${archives.length} archives indexed across ${categories.length} categories`,
     created_at: new Date(Date.now() - 7200_000).toISOString(),
     started_at: new Date(Date.now() - 7190_000).toISOString(),
     completed_at: new Date(Date.now() - 7160_000).toISOString(),
@@ -533,28 +609,36 @@ function escapeXml(str) {
 }
 
 function makeCoverSvg(assetId) {
-  const idx = Math.max(0, assetId - 1000) % Math.max(1, archives.length);
-  const item = archives[idx] || { title: 'Rhine Lab Sample', arcid: 'MOCK-00', pagecount: 8 };
+  const matched = archives.find((a) => a.cover_asset_id === assetId);
+  const idx = matched ? Math.max(0, matched.id - 1) : Math.max(0, assetId - 1000) % Math.max(1, archives.length);
+  const item = matched || archives[idx] || { title: 'Rhine Lab Sample', arcid: 'MOCK-00', pagecount: 8, category_id: 1 };
   const [bg, accent, ink] = palettes[idx % palettes.length];
-  const code = `RL-${String(idx + 1).padStart(2, '0')}`;
-  const shortTitle = escapeXml(item.title.slice(0, 20));
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
+  const code = `RL-${String(idx + 1).padStart(3, '0')}`;
+  const shortTitle = escapeXml(item.title.slice(0, 22));
+  const isLandscape = Boolean(item._landscapeCover);
+  const w = isLandscape ? 840 : 600;
+  const h = isLandscape ? 560 : 800;
+  const titleY = isLandscape ? 412 : 654;
+  const labelY = isLandscape ? 372 : 610;
+  const ruleY = isLandscape ? 442 : 686;
+  const metaY = isLandscape ? 482 : 726;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
     <defs>
       <pattern id="g${idx}" width="40" height="40" patternUnits="userSpaceOnUse">
         <path d="M40 0H0V40" fill="none" stroke="${ink}" stroke-opacity="0.08" stroke-width="1"/>
       </pattern>
     </defs>
-    <rect width="600" height="800" fill="${bg}"/>
-    <rect width="600" height="800" fill="url(#g${idx})"/>
-    <circle cx="460" cy="210" r="190" fill="none" stroke="${accent}" stroke-opacity="0.24" stroke-width="2" stroke-dasharray="6 10"/>
-    <circle cx="460" cy="210" r="135" fill="none" stroke="${ink}" stroke-opacity="0.16" stroke-width="1.5"/>
-    <path d="M130 330 C130 250 220 230 270 280 L330 340 C380 390 470 370 470 290 C470 210 380 190 330 240 L270 300 C220 350 130 330 130 250" fill="none" stroke="${accent}" stroke-width="14" stroke-opacity="0.88"/>
-    <rect x="44" y="48" width="128" height="32" fill="${accent}"/>
-    <text x="58" y="70" font-family="monospace" font-size="18" font-weight="700" fill="#111214">${code} // MOCK</text>
-    <text x="44" y="610" font-family="sans-serif" font-size="22" font-weight="700" fill="${accent}" letter-spacing="3">RHINE LAB ARCHIVE</text>
-    <text x="44" y="654" font-family="sans-serif" font-size="26" font-weight="700" fill="${ink}">${shortTitle}</text>
-    <line x1="44" y1="686" x2="556" y2="686" stroke="${ink}" stroke-opacity="0.28" stroke-width="1.5"/>
-    <text x="44" y="726" font-family="monospace" font-size="16" fill="${ink}" fill-opacity="0.72">ID: ${escapeXml(item.arcid)} · ${item.pagecount || 8} PAGES · OFFLINE DEMO</text>
+    <rect width="${w}" height="${h}" fill="${bg}"/>
+    <rect width="${w}" height="${h}" fill="url(#g${idx})"/>
+    <circle cx="${isLandscape ? 640 : 460}" cy="${isLandscape ? 180 : 210}" r="${isLandscape ? 150 : 190}" fill="none" stroke="${accent}" stroke-opacity="0.24" stroke-width="2" stroke-dasharray="6 10"/>
+    <circle cx="${isLandscape ? 640 : 460}" cy="${isLandscape ? 180 : 210}" r="${isLandscape ? 105 : 135}" fill="none" stroke="${ink}" stroke-opacity="0.16" stroke-width="1.5"/>
+    <path d="M130 ${isLandscape ? 230 : 330} C130 ${isLandscape ? 150 : 250} 220 ${isLandscape ? 130 : 230} 270 ${isLandscape ? 180 : 280} L330 ${isLandscape ? 240 : 340} C380 ${isLandscape ? 290 : 390} 470 ${isLandscape ? 270 : 370} 470 ${isLandscape ? 190 : 290} C470 ${isLandscape ? 110 : 210} 380 ${isLandscape ? 90 : 190} 330 ${isLandscape ? 140 : 240} L270 ${isLandscape ? 200 : 300} C220 ${isLandscape ? 250 : 350} 130 ${isLandscape ? 230 : 330} 130 ${isLandscape ? 150 : 250}" fill="none" stroke="${accent}" stroke-width="14" stroke-opacity="0.88"/>
+    <rect x="44" y="48" width="168" height="32" fill="${accent}"/>
+    <text x="58" y="70" font-family="monospace" font-size="18" font-weight="700" fill="#111214">${code} // CAT ${item.category_id || 1}</text>
+    <text x="44" y="${labelY}" font-family="sans-serif" font-size="22" font-weight="700" fill="${accent}" letter-spacing="3">RHINE LAB ARCHIVE${isLandscape ? ' · WIDE' : ''}</text>
+    <text x="44" y="${titleY}" font-family="sans-serif" font-size="26" font-weight="700" fill="${ink}">${shortTitle}</text>
+    <line x1="44" y1="${ruleY}" x2="${w - 44}" y2="${ruleY}" stroke="${ink}" stroke-opacity="0.28" stroke-width="1.5"/>
+    <text x="44" y="${metaY}" font-family="monospace" font-size="16" fill="${ink}" fill-opacity="0.72">ID: ${escapeXml(item.arcid)} · ${item.pagecount || 8} PAGES · OFFLINE DEMO</text>
   </svg>`;
 }
 
@@ -864,7 +948,10 @@ const server = http.createServer(async (req, res) => {
           avatarAssetId: uname.toLowerCase() === 'noavatar' || uname.toLowerCase() === 'guest' ? 0 : 901,
           createdAt: '2026-01-01T00:00:00Z',
         };
-    return sendJson(res, 200, { success: true, data: { user: sessionUser, token: 'mock-session-token' } });
+    return sendJson(res, 200, {
+      success: true,
+      data: { user: sessionUser, token: { id: 1, name: 'login', token: 'mock-session-token' } },
+    });
   }
 
   if (pathname === '/api/auth/logout' && req.method === 'POST') {
@@ -1089,6 +1176,8 @@ const server = http.createServer(async (req, res) => {
   // ---- Search ----
   if (pathname === '/api/search') {
     const aggregateBy = urlObj.searchParams.get('aggregate_by');
+    const page = Math.max(1, Number(urlObj.searchParams.get('page') || 1));
+    const pageSize = Math.max(1, Number(urlObj.searchParams.get('pageSize') || 24));
     if (aggregateBy === 'category') {
       const catIds = (urlObj.searchParams.get('category_ids') || '')
         .split(',')
@@ -1096,15 +1185,27 @@ const server = http.createServer(async (req, res) => {
         .filter((n) => Number.isFinite(n) && n > 0);
       const enabledSet = getEnabledCategoryIds();
       const targetIds = catIds.length > 0 ? catIds.filter((id) => enabledSet.has(id)) : [...enabledSet];
-      const groups = targetIds.map((cid) => ({
-        category_id: String(cid),
-        data: archives.filter((a) => a.category_id === cid),
-      }));
-      return sendJson(res, 200, { data: [], groups, recordsFiltered: archives.length, recordsTotal: archives.length });
+      const filteredUrl = new URL(urlObj.toString());
+      filteredUrl.searchParams.delete('category_id');
+      filteredUrl.searchParams.delete('category');
+      const filteredAll = filterArchives(filteredUrl);
+      const groups = targetIds.map((cid) => {
+        const groupItems = filteredAll.filter((a) => a.category_id === cid);
+        return {
+          category_id: String(cid),
+          data: groupItems.slice(0, pageSize),
+          recordsFiltered: groupItems.length,
+          recordsTotal: groupItems.length,
+        };
+      });
+      return sendJson(res, 200, {
+        data: [],
+        groups,
+        recordsFiltered: filteredAll.length,
+        recordsTotal: archives.length,
+      });
     }
     const filtered = filterArchives(urlObj);
-    const page = Math.max(1, Number(urlObj.searchParams.get('page') || 1));
-    const pageSize = Math.max(1, Number(urlObj.searchParams.get('pageSize') || 24));
     const start = (page - 1) * pageSize;
     return sendJson(res, 200, {
       data: filtered.slice(start, start + pageSize),

@@ -42,7 +42,7 @@ function setScopedVtNamesDisabled(disabled: boolean) {
 
 let activeRidgeHost: HTMLDivElement | null = null;
 let activeRidgeSpec: {
-  scope: 'gallery' | 'archive-list' | 'random-row' | 'route-forward' | 'route-backward' | 'route';
+  scope: 'gallery' | 'archive-list' | 'random-row' | 'route';
   direction: 'forward' | 'backward';
   heights: number[];
   bandScale: number;
@@ -84,12 +84,11 @@ function sampleRidgeProfile(seed: number, scale: number): number[] {
 }
 
 function resolveVtPseudoName(
-  scope: 'gallery' | 'archive-list' | 'random-row' | 'route-forward' | 'route-backward' | 'route'
+  scope: 'gallery' | 'archive-list' | 'random-row' | 'route'
 ): string | null {
   if (scope === 'gallery') return 'rhine-gallery';
   if (scope === 'archive-list') return 'rhine-archive-list';
   if (scope === 'random-row') return 'rhine-random-row';
-  if (scope === 'route-forward' || scope === 'route-backward') return 'rhine-route-stage';
   return 'root';
 }
 
@@ -105,7 +104,7 @@ export function prepareRhineRidgeCurtain({
   direction = 'forward',
   label,
 }: {
-  scope: 'gallery' | 'archive-list' | 'random-row' | 'route-forward' | 'route-backward' | 'route';
+  scope: 'gallery' | 'archive-list' | 'random-row' | 'route';
   direction?: 'forward' | 'backward';
   label?: string;
 }): void {
@@ -153,14 +152,7 @@ export function prepareRhineRidgeCurtain({
   const trenchColor = '#161b20';
   const tickColor = '#161a1f';
   const isCompactHeight = rect.height < 340;
-  const seed =
-    scope === 'random-row'
-      ? 2.4
-      : scope === 'route-forward'
-        ? 1.3
-        : scope === 'route-backward'
-          ? 3.1
-          : 0.7;
+  const seed = scope === 'random-row' ? 2.4 : 0.7;
   const scale = Math.min(1, (rect.width / Math.max(120, rect.height)) * (isCompactHeight ? 0.52 : 1.0));
   const heights = sampleRidgeProfile(seed, scale);
   const bandScale = isCompactHeight ? 1.35 : 1;
@@ -228,17 +220,8 @@ export function prepareRhineRidgeCurtain({
       ? '00 / DISCOVER'
       : scope === 'archive-list'
         ? 'SORT / INDEX'
-        : scope === 'route-forward'
-          ? '02 / SOURCE'
-          : scope === 'route-backward'
-            ? '01 / INDEX'
-            : '01 / MATRIX');
-  const subLabel =
-    scope === 'random-row'
-      ? 'SYNTHESIZE'
-      : scope === 'route-forward'
-        ? 'EXTERNAL FEED'
-        : 'RHINE MATRIX';
+        : '01 / MATRIX');
+  const subLabel = scope === 'random-row' ? 'SYNTHESIZE' : 'RHINE MATRIX';
 
   const svg =
     `<svg viewBox="0 0 1000 1000" preserveAspectRatio="none">` +
@@ -289,7 +272,7 @@ export function launchRhineDiagonalWipeBand({
   direction = 'forward',
   durationMs = 420,
 }: {
-  scope: 'gallery' | 'archive-list' | 'random-row' | 'route-forward' | 'route-backward' | 'route';
+  scope: 'gallery' | 'archive-list' | 'random-row' | 'route';
   direction?: 'forward' | 'backward';
   label?: string;
   durationMs?: number;

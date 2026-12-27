@@ -350,7 +350,7 @@ export function runCoverFlight({
  * Pure GPU FLIP morphing ghost bridging Apple 3D-Touch lifted gallery cover <-> context menu popover.
  * Rapidly expands/morphs from `fromRect` to `toRect` while fading smoothly away so the target relays seamlessly.
  */
-export type RouteCoverFlightTarget = 'reader' | 'archive' | 'home';
+export type RouteCoverFlightTarget = 'reader' | 'archive' | 'home' | 'library';
 
 export interface RouteCoverFlightPayload {
   target: RouteCoverFlightTarget;
@@ -661,7 +661,7 @@ export function armRouteCoverFlight({
   fromRect,
   fromRadius = '4px',
   fromNaturalAspect,
-  direction = target === 'home' ? 'return' : 'open',
+  direction = target === 'home' || target === 'library' ? 'return' : 'open',
 }: RouteCoverFlightPayload): void {
   if (typeof document === 'undefined' || typeof window === 'undefined' || !src) return;
   const reducedMotion =
@@ -789,7 +789,12 @@ export function completeRouteCoverFlight({
     onComplete?.();
     return false;
   }
-  if ((target === 'archive' || target === 'home') && activeRouteFlight.id && id && activeRouteFlight.id !== id) {
+  if (
+    (target === 'archive' || target === 'home' || target === 'library') &&
+    activeRouteFlight.id &&
+    id &&
+    activeRouteFlight.id !== id
+  ) {
     onComplete?.();
     return false;
   }

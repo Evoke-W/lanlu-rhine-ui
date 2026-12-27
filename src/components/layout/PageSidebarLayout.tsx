@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type RefObject } from 'react';
 import { ChevronLeft, Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -13,6 +13,8 @@ interface PageSidebarLayoutProps {
   sidebarClassName?: string;
   mainClassName?: string;
   contentClassName?: string;
+  mainScrollRef?: RefObject<HTMLElement | null>;
+  onMainScroll?: (scrollTop: number) => void;
 }
 
 export function PageSidebarLayout({
@@ -21,6 +23,8 @@ export function PageSidebarLayout({
   sidebarClassName,
   mainClassName,
   contentClassName,
+  mainScrollRef,
+  onMainScroll,
 }: PageSidebarLayoutProps) {
   const { language } = useLanguage();
   const isZh = language === 'zh';
@@ -62,6 +66,8 @@ export function PageSidebarLayout({
         </aside>
 
         <main
+          ref={mainScrollRef}
+          onScroll={onMainScroll ? (e) => onMainScroll(e.currentTarget.scrollTop) : undefined}
           className={cn(
             'relative flex-1 min-w-0 min-h-0 overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:pb-2',
             mainClassName

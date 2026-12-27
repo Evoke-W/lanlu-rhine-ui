@@ -59,6 +59,7 @@ export function ReaderSettingsSheet({
   lyricsOptions,
   activeLyricsIndexes,
   onLyricsChange,
+  triggerClassName,
   t,
 }: {
   open: boolean;
@@ -83,6 +84,7 @@ export function ReaderSettingsSheet({
   lyricsOptions?: ReaderMediaSourceOption[];
   activeLyricsIndexes?: number[];
   onLyricsChange?: (value: number) => void;
+  triggerClassName?: string;
   t: (key: string) => string;
 }) {
   const router = useRouter();
@@ -157,7 +159,10 @@ export function ReaderSettingsSheet({
         <Button
           variant="ghost"
           size="sm"
-          className="rounded-none h-10 w-10 p-0 transition-[background-color,color,transform] duration-150 ease-out active:scale-95 text-foreground hover:bg-accent hover:text-foreground"
+          className={cn(
+            'rounded-none h-8 w-8 sm:h-10 sm:w-10 p-0 transition-[width,height,background-color,color,transform] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-95 text-foreground hover:bg-accent hover:text-foreground',
+            triggerClassName
+          )}
           title={t('reader.settings')}
         >
           <Settings className="h-4 w-4" />

@@ -101,6 +101,10 @@ function scheduleToastCall(
   void getToastRuntime().then(({ React, toast: sonnerToast, RhineWarningToast }) => {
     if (method === 'error' || method === 'warning') {
       const mergedOptions = withToastId(options, toastId);
+      const customClassName =
+        typeof mergedOptions.className === 'string' && mergedOptions.className.trim().length > 0
+          ? `rhine-sonner-custom-host ${mergedOptions.className}`
+          : 'rhine-sonner-custom-host';
       sonnerToast.custom(
         (id) =>
           React.createElement(RhineWarningToast, {
@@ -111,6 +115,8 @@ function scheduleToastCall(
         {
           duration: method === 'error' ? 5200 : 3800,
           ...mergedOptions,
+          unstyled: true,
+          className: customClassName,
         }
       );
       return;
